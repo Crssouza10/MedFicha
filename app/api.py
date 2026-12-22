@@ -166,18 +166,23 @@ class IntakeContext:
     questionnaire: QuestionnaireVersion
 
 
-def get_intake_context(
-    authorization: str | None = Header(default=None),
-    db: Session = Depends(get_db),
+def _load_intake_context(
+    authorization: str | None,
+    db: Session,
+    *,
+    lock_token: bool,
 ) -> IntakeContext:
     if not authorization:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Intake token required.")
     scheme, separator, raw_token = authorization.partition(" ")
     if not separator or scheme.lower() != "intake" or not raw_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Intake token required.")
-    access = db.scalar(
-        select(PublicIntakeToken).where(PublicIntakeToken.token_hash == hash_token(raw_token))
+    token_query = select(PublicIntakeToken).where(
+        PublicIntakeToken.token_hash == hash_token(raw_token)
     )
+    if lock_token:
+        token_query = token_query.with_for_update()
+    access = db.scalar(token_query)
     now = datetime.now(timezone.utc)
     expires_at = access.expires_at if access is not None else None
     if expires_at is not None and expires_at.tzinfo is None:
@@ -198,6 +203,20 @@ def get_intake_context(
     return IntakeContext(access, anamnesis, questionnaire)
 
 
+def get_intake_context(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> IntakeContext:
+    return _load_intake_context(authorization, db, lock_token=False)
+
+
+def get_locked_intake_context(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> IntakeContext:
+    return _load_intake_context(authorization, db, lock_token=True)
+
+
 public_router = APIRouter(prefix="/api/v1/public/intake", tags=["public intake"])
 
 
@@ -214,7 +233,7 @@ def read_intake(context: IntakeContext = Depends(get_intake_context)) -> IntakeV
 @public_router.put("/answers", status_code=status.HTTP_204_NO_CONTENT)
 def save_answers(
     payload: AnswersRequest,
-    context: IntakeContext = Depends(get_intake_context),
+    context: IntakeContext = Depends(get_locked_intake_context),
     db: Session = Depends(get_db),
 ) -> None:
     try:
@@ -237,7 +256,7 @@ def save_answers(
 
 @public_router.post("/confirm", response_model=IntakeConfirmation)
 def confirm_intake(
-    context: IntakeContext = Depends(get_intake_context),
+    context: IntakeContext = Depends(get_locked_intake_context),
     db: Session = Depends(get_db),
 ) -> IntakeConfirmation:
     if not context.anamnesis.answers_json:

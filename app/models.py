@@ -128,15 +128,19 @@ class Professional(Base):
     __table_args__ = (
         UniqueConstraint("clinic_id", "id", name="uq_professionals_clinic_id"),
         Index("ix_professionals_clinic_name", "clinic_id", "full_name"),
+        ForeignKeyConstraint(
+            ["clinic_id", "user_id"],
+            ["clinic_memberships.clinic_id", "clinic_memberships.user_id"],
+            name="fk_professionals_clinic_user_membership",
+            ondelete="RESTRICT",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     clinic_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("clinics.id", ondelete="CASCADE"), nullable=False
     )
-    user_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     specialty: Mapped[str | None] = mapped_column(String(120), nullable=True)

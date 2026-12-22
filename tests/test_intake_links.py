@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -39,7 +40,7 @@ def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_se
     payload = created.json()
     raw_token = payload["token"]
     access = db_session.scalar(
-        select(PublicIntakeToken).where(PublicIntakeToken.id == payload["id"])
+        select(PublicIntakeToken).where(PublicIntakeToken.id == UUID(payload["id"]))
     )
     assert access is not None
     assert access.token_hash == hash_token(raw_token)
@@ -62,6 +63,15 @@ def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_se
     assert confirmed.json()["status"] == "confirmed"
     assert db_session.query(Anamnesis).one().confirmed_at is not None
     assert api_client.get("/api/v1/public/intake", headers=intake_headers).status_code == 404
+    assert api_client.post("/api/v1/public/intake/confirm", headers=intake_headers).status_code == 404
+    assert (
+        api_client.put(
+            "/api/v1/public/intake/answers",
+            headers=intake_headers,
+            json={"answers": {"nome": "Alteração posterior"}},
+        ).status_code
+        == 404
+    )
 
 
 def test_public_intake_rejects_unknown_answer_fields(api_client, db_session: Session):

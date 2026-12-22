@@ -88,3 +88,24 @@ def test_database_rejects_cross_clinic_appointment_relationships(api_client, db_
     with pytest.raises(IntegrityError):
         db_session.commit()
     db_session.rollback()
+
+
+def test_professional_user_must_belong_to_same_clinic(db_session):
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models import Professional
+
+    clinic_one, user_one = create_member(db_session, email="one-professional@example.test")
+    clinic_two, _user_two = create_member(db_session, email="two-professional@example.test")
+    db_session.add(
+        Professional(
+            clinic_id=clinic_two.id,
+            user_id=user_one.id,
+            full_name="Profissional Sintético",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()
+    assert clinic_one.id != clinic_two.id

@@ -103,7 +103,12 @@ def upgrade() -> None:
         sa.Column("is_active", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(["clinic_id"], ["clinics.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(
+            ["clinic_id", "user_id"],
+            ["clinic_memberships.clinic_id", "clinic_memberships.user_id"],
+            name="fk_professionals_clinic_user_membership",
+            ondelete="RESTRICT",
+        ),
         sa.PrimaryKeyConstraint("id", name="pk_professionals"),
         sa.UniqueConstraint("clinic_id", "id", name="uq_professionals_clinic_id"),
     )

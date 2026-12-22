@@ -9,7 +9,7 @@ Todos os dados de negócio pertencem a uma clínica e usam clinic_id. A associa�
 | clinic_memberships | PK id, FK clinic_id e user_id, papel e unicidade do vínculo |
 | auth_sessions | PK id, FK user_id, hash único do token, expiração e revogação |
 | clients | PK id, FK clinic_id, nome, contato e identificadores opcionais |
-| professionals | PK id, FK clinic_id, vínculo opcional de usuário e dados profissionais |
+| professionals | PK id, FK clinic_id, vínculo opcional a uma membership da mesma clínica e dados profissionais |
 | work_days | PK id, FK clinic_id e professional_id, dia e intervalos |
 | questionnaire_versions | PK id, FK clinic_id, número, JSONB e estado de publicação |
 | anamneses | PK id, FK clinic_id, client_id e questionnaire_version_id, status, respostas JSONB e confirmação |
@@ -25,3 +25,8 @@ Todos os dados de negócio pertencem a uma clínica e usam clinic_id. A associa�
 - A migration para PostgreSQL cria exclusion constraint GiST para bloquear intervalos sobrepostos em estado pending ou confirmed por clínica e profissional.
 - O modelo não inclui tabela de pagamentos. O material define esse módulo como futuro.
 - A fundação não presume política de exclusão de prontuário. Retenção, bloqueio, anonimização e atendimento a direitos precisam de definição de privacidade.
+
+
+## Decisões de escopo pendentes
+
+- Um mesmo profissional pode atuar por mais de uma clínica. O modelo garante que o registro de profissional vinculado a uma conta pertença a uma membership da mesma clínica. A restrição inicial de agenda impede sobreposição por registro de profissional dentro da clínica. Caso uma pessoa possa ter registros em clínicas diferentes, decidir se horários sobrepostos entre clínicas devem ser proibidos e introduzir uma identidade de agenda global antes de oferecer esse cenário.

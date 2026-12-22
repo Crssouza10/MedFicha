@@ -23,6 +23,7 @@ def test_postgres_rejects_overlapping_professional_appointments():
 
     with Session(engine) as db:
         db.add(Clinic(id=clinic_id, name="Clínica Sintética"))
+        db.flush()
         db.add(Client(id=client_one_id, clinic_id=clinic_id, full_name="Cliente Sintético A"))
         db.add(Client(id=client_two_id, clinic_id=clinic_id, full_name="Cliente Sintético B"))
         db.add(

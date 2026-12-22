@@ -60,7 +60,7 @@ class IntakeLinkRevoked(BaseModel):
 class IntakeView(BaseModel):
     questionnaire_version: int
     title: str
-    schema: dict[str, Any]
+    schema_json: dict[str, Any] = Field(alias="schema")
     status: str
 
 

@@ -1,3 +1,5 @@
+import pytest
+
 from app.questionnaire import QUESTIONNAIRE_V1, question_types, validate_answers
 
 
@@ -36,3 +38,27 @@ def test_answer_validation_checks_question_type_and_unknown_fields():
         assert "não pertencem" in str(exc)
     else:
         raise AssertionError("Expected a validation error for an unknown field.")
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        {"email": "nao-e-email"},
+        {"telefone": "123"},
+        {"data_nascimento": "31/12/2000"},
+    ],
+)
+def test_answer_validation_rejects_invalid_contact_and_date_formats(answers):
+    with pytest.raises(ValueError):
+        validate_answers(QUESTIONNAIRE_V1, answers)
+
+
+def test_answer_validation_accepts_iso_date_email_and_phone():
+    validate_answers(
+        QUESTIONNAIRE_V1,
+        {
+            "email": "cliente@example.test",
+            "telefone": "+55 (11) 99999-9999",
+            "data_nascimento": "2000-12-31",
+        },
+    )

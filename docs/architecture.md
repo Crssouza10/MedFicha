@@ -26,7 +26,7 @@ A fundação ainda não contém rate limiting distribuído, MFA, recuperação d
 
 ## Link de anamnese
 
-A API gera um segredo com secrets.token_urlsafe(32), armazena somente o hash e retorna o segredo uma única vez. O link expira entre 1 e 72 horas, pode ser revogado e é consumido na confirmação. O token deve trafegar em Authorization: Intake <token>, não em URL de caminho ou query string. O frontend deverá remover o segredo do fragmento antes de carregar conteúdo externo e não usar analytics que capture fragmentos.
+A API gera um segredo com secrets.token_urlsafe(32), armazena somente o hash e retorna o segredo uma única vez. O link expira entre 1 e 72 horas, pode ser revogado e é consumido na confirmação. As operações de salvamento e confirmação bloqueiam a linha do token no PostgreSQL para serializar atualizações concorrentes. O token deve trafegar em Authorization: Intake <token>, não em URL de caminho ou query string. O frontend deverá remover o segredo do fragmento antes de carregar conteúdo externo e não usar analytics que capture fragmentos.
 
 ## Questionário
 
@@ -41,3 +41,10 @@ Horários são armazenados com timezone-aware timestamps. Um check constraint ex
 ## Operação
 
 /health verifica que o processo responde. /ready faz SELECT 1 e retorna 503 quando o banco não está configurado ou não responde. Railway usa PORT no processo. Configurar CORS somente com origens aprovadas. DATABASE_URL deve ser uma referência de variável do serviço Postgres no Railway, nunca valor versionado.
+
+
+## Voz e WhatsApp — estratégia futura
+
+A voz deve começar como recurso de preenchimento assistido pelo navegador. A clínica mantém um campo digitável como alternativa, a pessoa precisa iniciar a captura e revisar o texto transcrito antes de salvar. O áudio não deve ser persistido nem enviado a um provedor por padrão. Se um fornecedor externo vier a ser avaliado, exigir análise de privacidade, contrato, localização/processamento, retenção e mecanismo apropriado para dados de saúde antes de uso.
+
+O envio de link por WhatsApp deve usar um provedor empresarial aprovado e credenciais guardadas fora do repositório. O texto da mensagem deve ser neutro, sem diagnóstico ou conteúdo de saúde. O link individual deve ser curto, expirar, poder ser revogado e usar HTTPS. Definir aviso, base legal e opt-in do canal junto à clínica, além de registrar envio/entrega sem guardar o conteúdo clínico na telemetria. Nenhum provedor ou envio está ativo neste candidato.

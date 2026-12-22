@@ -1,3 +1,5 @@
+import re
+from datetime import date
 from typing import Any
 
 
@@ -142,3 +144,28 @@ def validate_answers(schema: dict[str, Any], answers: dict[str, Any]) -> None:
             raise ValueError(f"A resposta {question_id} precisa ser texto.")
         elif len(value) > 10_000:
             raise ValueError(f"A resposta {question_id} excede o tamanho permitido.")
+        elif answer_type == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value.strip()):
+            raise ValueError(f"A resposta {question_id} precisa ser um e-mail válido.")
+        elif answer_type == "phone" and not _is_valid_phone(value):
+            raise ValueError(f"A resposta {question_id} precisa ser um telefone válido.")
+        elif answer_type == "date" and not _is_valid_date(value):
+            raise ValueError(f"A resposta {question_id} precisa ser uma data ISO válida.")
+        elif answer_type != "text" and answer_type not in {"email", "phone", "date"}:
+            raise ValueError(f"O tipo de resposta {question_id} não é suportado.")
+
+
+def _is_valid_phone(value: str) -> bool:
+    normalized = value.strip()
+    digits = sum(character.isdigit() for character in normalized)
+    return bool(
+        re.fullmatch(r"\+?[0-9\s().-]{7,32}", normalized)
+        and 7 <= digits <= 15
+    )
+
+
+def _is_valid_date(value: str) -> bool:
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
