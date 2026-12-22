@@ -22,3 +22,8 @@ A região sfo é fora do Brasil. Antes de dados pessoais reais, avaliar localiza
 ## Valores que não devem ser versionados
 
 DATABASE_URL real, senha do banco, senha de usuário, tokens, chaves de integração e qualquer resposta de ficha.
+
+
+## Verificações de segurança antes de dados reais
+
+A URL privada não demonstra que a conexão API–PostgreSQL usa TLS. Confirmar a configuração TLS e o modo de validação de certificado no serviço existente antes da conexão autorizada. Também confirmar criptografia em repouso do volume e dos backups, gestão de chaves e controles de acesso do provedor. Nenhuma dessas propriedades foi verificada nesta leitura e não se deve presumir que estejam habilitadas.

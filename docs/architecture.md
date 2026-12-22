@@ -48,3 +48,8 @@ Horários são armazenados com timezone-aware timestamps. Um check constraint ex
 A voz deve começar como recurso de preenchimento assistido pelo navegador. A clínica mantém um campo digitável como alternativa, a pessoa precisa iniciar a captura e revisar o texto transcrito antes de salvar. Não presumir que a captura do navegador seja processada localmente. Confirmar o mecanismo, o navegador e qualquer fornecedor ou transferência antes de escolher a API. O áudio não deve ser persistido nem enviado a um provedor da aplicação por padrão. Se um fornecedor externo vier a ser avaliado, exigir análise de privacidade, contrato, localização/processamento, retenção e mecanismo apropriado para dados de saúde antes de uso.
 
 O envio de link por WhatsApp deve usar um provedor empresarial aprovado e credenciais guardadas fora do repositório. O texto da mensagem deve ser neutro, sem diagnóstico ou conteúdo de saúde. O link individual deve ser curto, expirar, poder ser revogado e usar HTTPS. Definir aviso, base legal e opt-in do canal junto à clínica, além de registrar envio/entrega sem guardar o conteúdo clínico na telemetria. Nenhum provedor ou envio está ativo neste candidato.
+
+
+## Transporte e armazenamento
+
+Rede privada e segredo fora do Git não comprovam criptografia do transporte. Antes de dados pessoais, verificar e exigir TLS entre API e PostgreSQL, além de confirmar criptografia do volume e dos backups, gestão de chaves, escopo de acesso e evidências do provedor. Não presumir que a configuração atual atende esses requisitos sem validação.
