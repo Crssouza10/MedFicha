@@ -58,6 +58,8 @@ class IntakeLinkRevoked(BaseModel):
 
 
 class IntakeView(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     questionnaire_version: int
     title: str
     questionnaire_schema: dict[str, Any] = Field(alias="schema")
