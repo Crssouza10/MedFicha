@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.models import Clinic, ClinicMembership, Client, User
+from app.models import Client, Clinic, ClinicMembership, User
 from app.security import hash_password
 
 

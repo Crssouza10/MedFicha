@@ -11,7 +11,6 @@ from app.models import AuditEvent, AuthSession, User
 from app.schemas import LoginRequest, LoginResponse, UserResponse
 from app.security import generate_session_token, hash_token, verify_password
 
-
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 
 

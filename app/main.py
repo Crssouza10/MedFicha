@@ -8,7 +8,6 @@ from app.auth import router as auth_router
 from app.config import get_settings
 from app.database import get_db
 
-
 settings = get_settings()
 app = FastAPI(
     title="MEDFICHA API",

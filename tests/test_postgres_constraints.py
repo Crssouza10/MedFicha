@@ -1,13 +1,13 @@
 import os
-from datetime import datetime, timedelta, timezone
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Appointment, Clinic, Client, Professional
+from app.models import Appointment, Client, Clinic, Professional
 
 
 TEST_POSTGRES_URL = os.getenv("TEST_POSTGRES_URL")

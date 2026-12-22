@@ -11,7 +11,6 @@ from app.database import get_db
 from app.models import AuthSession, ClinicMembership, User
 from app.security import hash_token
 
-
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
