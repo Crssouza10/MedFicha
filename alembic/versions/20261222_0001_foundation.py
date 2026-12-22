@@ -266,6 +266,18 @@ def upgrade() -> None:
             WHERE (status IN ('pending', 'confirmed'))
             """
         )
+        op.execute(
+            """
+            ALTER TABLE appointments
+            ADD CONSTRAINT excl_appointments_client_no_overlap
+            EXCLUDE USING gist (
+                clinic_id WITH =,
+                client_id WITH =,
+                tstzrange(starts_at, ends_at, '[)') WITH &&
+            )
+            WHERE (status IN ('pending', 'confirmed'))
+            """
+        )
     op.create_table(
         "audit_events",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -291,7 +303,8 @@ def downgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
         op.execute(
             "ALTER TABLE appointments DROP CONSTRAINT IF EXISTS "
-            "excl_appointments_professional_no_overlap"
+            "excl_appointments_professional_no_overlap, "
+            "DROP CONSTRAINT IF EXISTS excl_appointments_client_no_overlap"
         )
     op.drop_index("ix_appointments_clinic_start", table_name="appointments")
     op.drop_table("appointments")

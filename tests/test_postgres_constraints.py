@@ -13,7 +13,7 @@ TEST_POSTGRES_URL = os.getenv("TEST_POSTGRES_URL")
 
 
 @pytest.mark.skipif(not TEST_POSTGRES_URL, reason="PostgreSQL integration database is not configured.")
-def test_postgres_rejects_overlapping_professional_appointments():
+def test_postgres_rejects_overlapping_professional_and_client_appointments():
     engine = create_engine(TEST_POSTGRES_URL, pool_pre_ping=True)
     clinic_id = uuid.uuid4()
     client_one_id = uuid.uuid4()
@@ -56,6 +56,29 @@ def test_postgres_rejects_overlapping_professional_appointments():
                 appointment_type="retorno",
                 starts_at=start + timedelta(minutes=30),
                 ends_at=start + timedelta(minutes=90),
+                status="pending",
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+        second_professional_id = uuid.uuid4()
+        db.add(
+            Professional(
+                id=second_professional_id,
+                clinic_id=clinic_id,
+                full_name="Profissional Sintético B",
+            )
+        )
+        db.commit()
+        db.add(
+            Appointment(
+                clinic_id=clinic_id,
+                client_id=client_one_id,
+                professional_id=second_professional_id,
+                appointment_type="retorno",
+                starts_at=start + timedelta(minutes=15),
+                ends_at=start + timedelta(minutes=45),
                 status="pending",
             )
         )

@@ -22,7 +22,7 @@ Todos os dados de negócio pertencem a uma clínica e usam clinic_id. A associa�
 - FK impede referências ausentes. Chaves estrangeiras compostas clinic_id + objeto impedem relações entre clínicas diferentes. ON DELETE RESTRICT nas relações clínicas históricas de cliente e questionário.
 - Unicidade de e-mail é global por usuário. CPF, quando presente, tem unicidade por clínica.
 - CHECK limita papéis e estados e exige starts_at menor que ends_at.
-- A migration para PostgreSQL cria exclusion constraint GiST para bloquear intervalos sobrepostos em estado pending ou confirmed por clínica e profissional.
+- A migration para PostgreSQL cria exclusion constraints GiST para bloquear intervalos sobrepostos em estado pending ou confirmed por clínica e profissional, e por clínica e cliente.
 - O modelo não inclui tabela de pagamentos. O material define esse módulo como futuro.
 - A fundação não presume política de exclusão de prontuário. Retenção, bloqueio, anonimização e atendimento a direitos precisam de definição de privacidade.
 

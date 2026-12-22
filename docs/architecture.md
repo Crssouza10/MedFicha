@@ -36,7 +36,7 @@ O texto de privacidade da ficha fornecida está registrado como aviso de origem,
 
 ## Agenda
 
-Horários são armazenados com timezone-aware timestamps. Um check constraint exige início menor que fim. No PostgreSQL, btree_gist e uma exclusion constraint impedem sobreposição entre horários pendentes ou confirmados do mesmo profissional na mesma clínica. A regra é aplicada no banco, portanto duas requisições concorrentes não reservam a mesma janela.
+Horários são armazenados com timezone-aware timestamps. Um check constraint exige início menor que fim. No PostgreSQL, btree_gist e uma exclusion constraint impedem sobreposição de horários pendentes ou confirmados para o mesmo profissional e para o mesmo cliente dentro da clínica. A regra é aplicada no banco, portanto duas requisições concorrentes não reservam a mesma janela.
 
 ## Operação
 

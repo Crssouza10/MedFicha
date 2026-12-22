@@ -11,7 +11,7 @@ Criar a base multi-clínica, autenticação e sessões, cadastro mínimo, profis
 
 ## Condição para agendamento
 
-Em PostgreSQL a migration habilita btree_gist e adiciona uma exclusion constraint GiST. A restrição impede intervalos sobrepostos quando a clínica e profissional são iguais e o agendamento está pendente ou confirmado. Cancelados deixam de bloquear horário. Horários são intervalos half-open, incluindo início e excluindo fim.
+Em PostgreSQL a migration habilita btree_gist e adiciona uma exclusion constraint GiST. As restrições impedem intervalos sobrepostos quando a clínica e profissional são iguais ou quando a clínica e o cliente são iguais, sempre que o agendamento está pendente ou confirmado. Cancelados deixam de bloquear horário. Horários são intervalos half-open, incluindo início e excluindo fim.
 
 ## Critérios para aplicação
 
