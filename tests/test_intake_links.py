@@ -50,6 +50,7 @@ def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_se
     view = api_client.get("/api/v1/public/intake", headers=intake_headers)
     assert view.status_code == 200
     assert view.json()["questionnaire_version"] == 1
+    assert "schema" in view.json()
 
     saved = api_client.put(
         "/api/v1/public/intake/answers",

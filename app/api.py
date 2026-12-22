@@ -227,7 +227,7 @@ def read_intake(context: IntakeContext = Depends(get_intake_context)) -> IntakeV
     return IntakeView(
         questionnaire_version=context.questionnaire.version,
         title=context.questionnaire.title,
-        schema=context.questionnaire.schema_json,
+        questionnaire_schema=context.questionnaire.schema_json,
         status=context.anamnesis.status,
     )
 
