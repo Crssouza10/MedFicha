@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.models import Appointment, Client, Clinic, Professional
 
-
 TEST_POSTGRES_URL = os.getenv("TEST_POSTGRES_URL")
 
 

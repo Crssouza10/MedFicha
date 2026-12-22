@@ -30,7 +30,6 @@ from app.schemas import (
 )
 from app.security import hash_token
 
-
 router = APIRouter(prefix="/api/v1", tags=["clinic data"])
 STAFF_ROLES = ("owner", "admin", "attendant")
 
