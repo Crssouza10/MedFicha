@@ -108,3 +108,26 @@ def test_expired_link_is_unavailable(api_client, db_session: Session):
         headers={"Authorization": f"Intake {raw_token}"},
     )
     assert response.status_code == 404
+
+
+def test_staff_revocation_makes_individual_link_unavailable(api_client, db_session: Session):
+    clinic, client, staff_headers = setup_intake(db_session, api_client)
+    created = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/intake-links",
+        headers=staff_headers,
+        json={"client_id": str(client.id)},
+    )
+    payload = created.json()
+    revoked = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/intake-links/{payload['id']}/revoke",
+        headers=staff_headers,
+    )
+    assert revoked.status_code == 200
+    assert revoked.json()["revoked"] is True
+    assert (
+        api_client.get(
+            "/api/v1/public/intake",
+            headers={"Authorization": f"Intake {payload['token']}"},
+        ).status_code
+        == 404
+    )

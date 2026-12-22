@@ -136,10 +136,12 @@ def revoke_intake_link(
     membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
 ) -> IntakeLinkRevoked:
     access = db.scalar(
-        select(PublicIntakeToken).where(
+        select(PublicIntakeToken)
+        .where(
             PublicIntakeToken.id == token_id,
             PublicIntakeToken.clinic_id == clinic_id,
         )
+        .with_for_update()
     )
     if access is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Link not found.")

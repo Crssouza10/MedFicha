@@ -3,11 +3,19 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Appointment, Client, Clinic, Professional
+from app.models import (
+    Anamnesis,
+    Appointment,
+    Client,
+    Clinic,
+    Professional,
+    PublicIntakeToken,
+    QuestionnaireVersion,
+)
 
 TEST_POSTGRES_URL = os.getenv("TEST_POSTGRES_URL")
 
@@ -88,4 +96,73 @@ def test_postgres_rejects_overlapping_professional_and_client_appointments():
         db.delete(db.get(Clinic, clinic_id))
         db.commit()
 
+    engine.dispose()
+
+
+@pytest.mark.skipif(not TEST_POSTGRES_URL, reason="PostgreSQL integration database is not configured.")
+def test_postgres_token_row_lock_serializes_consumption_updates():
+    engine = create_engine(TEST_POSTGRES_URL, pool_pre_ping=True)
+    clinic_id = uuid.uuid4()
+    client_id = uuid.uuid4()
+    questionnaire_id = uuid.uuid4()
+    anamnesis_id = uuid.uuid4()
+    token_id = uuid.uuid4()
+
+    with Session(engine) as setup:
+        setup.add(Clinic(id=clinic_id, name="Clínica Sintética"))
+        setup.flush()
+        setup.add(Client(id=client_id, clinic_id=clinic_id, full_name="Cliente Sintético"))
+        setup.add(
+            QuestionnaireVersion(
+                id=questionnaire_id,
+                clinic_id=clinic_id,
+                version=1,
+                title="Questionário sintético",
+                schema_json={},
+                is_published=True,
+            )
+        )
+        setup.flush()
+        setup.add(
+            Anamnesis(
+                id=anamnesis_id,
+                clinic_id=clinic_id,
+                client_id=client_id,
+                questionnaire_version_id=questionnaire_id,
+                status="sent",
+                answers_json={},
+            )
+        )
+        setup.flush()
+        setup.add(
+            PublicIntakeToken(
+                id=token_id,
+                clinic_id=clinic_id,
+                anamnesis_id=anamnesis_id,
+                token_hash="a" * 64,
+                expires_at=datetime(2030, 1, 2, 10, 0, tzinfo=timezone.utc),
+            )
+        )
+        setup.commit()
+
+    with Session(engine) as consumer, Session(engine) as revoker:
+        locked_token = consumer.scalar(
+            select(PublicIntakeToken)
+            .where(PublicIntakeToken.id == token_id)
+            .with_for_update()
+        )
+        assert locked_token is not None
+        revoker.execute(text("SET LOCAL lock_timeout = '100ms'"))
+        with pytest.raises(DBAPIError):
+            revoker.scalar(
+                select(PublicIntakeToken)
+                .where(PublicIntakeToken.id == token_id)
+                .with_for_update()
+            )
+        revoker.rollback()
+        consumer.rollback()
+
+    with Session(engine) as cleanup:
+        cleanup.delete(cleanup.get(Clinic, clinic_id))
+        cleanup.commit()
     engine.dispose()
