@@ -4,7 +4,6 @@ from alembic import context
 from app.config import get_settings
 from app.models import Base
 
-
 config = context.config
 settings = get_settings()
 if not settings.database_url:
