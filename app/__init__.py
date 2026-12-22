@@ -1,0 +1,1 @@
+"""MEDFICHA development API."""

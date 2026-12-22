@@ -1,139 +1,63 @@
-# 🧠 MedFicha
+# MEDFICHA
 
-> **Sistema completo de gestão para clínicas** — ficha de anamnese por voz, agendamento inteligente e CRUD de clientes e profissionais.
+Fundação de desenvolvimento para o sistema de ficha de anamnese e gestão de clínica. Este projeto é independente do Cuidaidoso.
 
-![Status](https://img.shields.io/badge/status-em_desenvolvimento-yellow)
-![Versão](https://img.shields.io/badge/versão-1.0.0-blue)
-![Licença](https://img.shields.io/badge/licença-MIT-green)
+## Estado do repositório
 
----
+O index.html preserva o protótipo visual original, sem registros de pacientes e sem credenciais demonstrativas. A tela deixa claro que não está conectada à API. Não inserir dados pessoais ou de saúde nesse protótipo.
 
-## 📸 Visão Geral
+O backend inicial usa FastAPI, SQLAlchemy 2, Alembic e PostgreSQL. A primeira migration foi preparada como candidato revisável. Ela não foi aplicada no Railway. Não há deployment da API nem integrações externas neste commit.
 
-O **MedFicha** é uma plataforma web gratuita desenvolvida para clínicas e consultórios que precisam de um sistema simples, acessível e moderno para gerenciar fichas de anamnese, agendamentos e cadastro de clientes e profissionais de saúde.
+## Arquitetura
 
-### 🎯 Diferenciais
+- Frontend estático existente em index.html
+- API FastAPI em app/
+- PostgreSQL 18 em Railway, somente no ambiente Desenvolvimento
+- SQLAlchemy 2 e migration Alembic versionada
+- Sessões opacas revogáveis com tokens de sessão não persistidos em texto
+- Papéis por vínculo usuário-clínica e consultas escopadas por clínica
+- Questionário versão 1 documentado em app/questionnaire.py e docs/questionnaire-v1.md
+- Token de link de ficha gerado criptograficamente, persistido somente como hash, com expiração, revogação e uso único
+- Restrição de exclusão PostgreSQL para evitar sobreposição de horários ativos
 
-- ✅ **Ficha de anamnese por voz** — o cliente responde falando, sem digitar
-- ✅ **Agendamento público** — o cliente agenda sem precisar de login
-- ✅ **Níveis de acesso** — atendente (total) e cliente (somente leitura)
-- ✅ **Intervalo de trabalho** respeitado automaticamente na agenda
-- ✅ **100% gratuito** — hospedado no Railway + Vercel, sem mensalidade
-- ✅ **Mobile-first** — funciona perfeitamente em celulares
+## Executar localmente
 
----
+Requer Python 3.12 ou superior e um PostgreSQL descartável para testes de integração.
 
-## 🧩 Módulos do Sistema
+1. Criar e ativar ambiente virtual.
+2. Instalar dependências do projeto e o extra test.
+3. Copiar .env.example para .env e preencher somente a URL do banco de desenvolvimento descartável.
+4. Aplicar a migration somente ao banco local descartável para testes.
+5. Iniciar app.main:app com Uvicorn.
 
-O MedFicha possui **7 módulos integrados**:
+Não aponte a migration para o Railway durante esta etapa. Nenhuma migration foi aplicada ao banco compartilhado de Desenvolvimento.
 
-| # | Módulo | Acesso | Status |
-|---|--------|--------|--------|
-| 1 | 🩺 **Módulo Avaliação** | 🌐 Público | ✅ Pronto |
-| 2 | 📋 **Cadastro do Cliente** | 🔒 Atendente | ✅ Pronto |
-| 3 | 📅 **Agenda do Cliente** | 🔒 Atendente | ✅ Pronto |
-| 4 | 🗓️ **Agenda do Profissional** | 🔒 Atendente | ✅ Pronto |
-| 5 | 👨‍⚕️ **Cadastro do Profissional** | 🔒 Atendente | ✅ Pronto |
-| 6 | 💳 **Pagamento** | 🔒 Atendente | ⏳ Aguardar |
-| 7 | 👥 **Controle de Colaboradores** | 🔒 Atendente | ⏳ Aguardar |
+Para criar uma clínica e seu primeiro proprietário, depois que a migration for aprovada e aplicada a uma base autorizada, execute scripts/create_clinic_admin.py com o nome da clínica, e-mail e nome completo. A senha é solicitada interativamente e não existe credencial padrão. O questionário é criado como não publicado até a revisão do aviso de privacidade.
 
----
+## Rotas iniciais
 
-## 🔐 Níveis de Acesso
+- GET /health verifica o processo sem consultar o banco.
+- GET /ready valida a conexão ao banco.
+- POST /api/v1/auth/login inicia uma sessão.
+- POST /api/v1/auth/logout revoga a sessão.
+- GET /api/v1/auth/me retorna a identidade da sessão.
+- GET /api/v1/clinics/{clinic_id}/clients exige papel autorizado e escopo de clínica.
+- POST /api/v1/clinics/{clinic_id}/intake-links cria link com validade.
+- POST /api/v1/clinics/{clinic_id}/intake-links/{token_id}/revoke revoga link.
+- GET /api/v1/public/intake lê uma ficha usando Authorization: Intake <token>.
+- PUT /api/v1/public/intake/answers salva respostas validadas.
+- POST /api/v1/public/intake/confirm confirma e consome o link.
 
-### Nível 1 — Atendente / Colaborador (Acesso Total)
+Os tokens de ficha são enviados pelo header Authorization, não como segmento de URL. Um frontend futuro pode manter o token em um fragmento de URL e encaminhá-lo ao header. O código de interface atual não está conectado a essas rotas.
 
-- ✅ CRUD completo de clientes (criar, alterar, excluir)
-- ✅ CRUD de profissionais com dias, horários e intervalo
-- ✅ Ver e gerenciar todas as fichas anamnese
-- ✅ Gerenciar todos os agendamentos
-- ✅ Enviar fichas via WhatsApp
+## Verificação
 
-### Nível 2 — Cliente (Somente Leitura)
+O CI executa Ruff, pytest e a migration inicial em um PostgreSQL efêmero. A migration é destinada à revisão do candidato. Ela não altera produção nem o Postgres do Railway.
 
-- ✅ Acessar o Módulo Avaliação (público, sem login)
-- ✅ Ler a própria ficha de cadastro
-- ❌ Não cria, altera ou exclui registros
-- ❌ Não vê fichas de outros clientes
-- ❌ Sem acesso aos módulos administrativos
+## Proteção de dados
 
----
+Use somente fixtures inequivocamente sintéticas em desenvolvimento. O escopo inclui respostas clínicas e dados pessoais sensíveis. Antes de dados reais, concluir revisão jurídica e de privacidade, retenção, aviso ao titular, backups, controle de acesso, rate limiting de autenticação e auditoria de leituras/exportações. Não configure WhatsApp, STT/TTS ou Vercel neste ciclo.
 
-## 🩺 Módulo Avaliação (Público)
+## Licença
 
-O **Módulo Avaliação** é o único módulo **aberto ao público**, sem necessidade de login. O cliente mesmo:
-
-1. Informa seu WhatsApp
-2. Recebe o link único da ficha
-3. Preenche **por voz** (TTS + STT via Web Speech API)
-4. Agenda sua avaliação escolhendo:
-   - **Tipo de consulta**: Avaliação 🩺 / Retorno 🔄 / Outros 📋
-   - **Profissional** da clínica
-   - **Data e horário** (respeitando o expediente e intervalo)
-
----
-
-## 📋 Funcionalidades Detalhadas
-
-### Cadastro do Cliente (CRUD)
-- Nome completo
-- Telefone (com máscara)
-- Data de nascimento
-- CPF
-- Gênero
-
-### Cadastro do Profissional (CRUD)
-- Nome
-- Telefone
-- Dias de trabalho (SEG a DOM)
-- Horário de expediente
-- **Intervalo de trabalho** (respeitado na agenda)
-
-### Agendamento
-- 3 tipos de consulta: Avaliação, Retorno, Outros
-- Horários gerados dinamicamente
-- Bloqueio automático de horários ocupados
-- Bloqueio automático do intervalo
-- Validação de dias de atendimento
-
-### Ficha de Anamnese
-- Link único por ficha (ex: `ANM-7X9K2`)
-- Preenchimento por voz (TTS/STT)
-- Campos: nome, nascimento, gênero, CPF, endereço, queixa, histórico, medicamentos, alergias
-- Status: pendente → preenchida → confirmada
-- Exportação em PDF
-
----
-
-## 🛠️ Stack Tecnológica
-
-| Camada | Tecnologia |
-|--------|-----------|
-| **Frontend** | HTML5, CSS3, JavaScript (ES6+) |
-| **Backend** (planejado) | FastAPI + Python |
-| **Banco** (planejado) | PostgreSQL (Railway) |
-| **Voz** | Web Speech API (TTS + STT) |
-| **Deploy Frontend** | Vercel (grátis) |
-| **Deploy Backend** | Railway (grátis — 500h/mês) |
-| **WhatsApp** | Link `wa.me` (grátis) |
-| **PDF** | jsPDF (grátis) |
-
----
-
-## 🚀 Como Rodar Localmente
-
-### Pré-requisitos
-- Navegador moderno (Chrome, Edge, Firefox)
-- Nenhum servidor necessário (arquivo estático)
-
-### Passo a passo
-
-```bash
-# 1. Clone o repositório
-git clone https://github.com/Crssouza10/MedFicha.git
-
-# 2. Entre na pasta
-cd MedFicha
-
-# 3. Abra o index.html no navegador
-#    (duplo clique ou use uma extensão Live Server)
+A licença do projeto precisa ser confirmada pelo proprietário. Não há arquivo de licença neste candidato.

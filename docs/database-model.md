@@ -1,0 +1,27 @@
+# Modelo relacional proposto
+
+Todos os dados de negócio pertencem a uma clínica e usam clinic_id. A associação entre usuário e clínica está em clinic_memberships. O questionário e suas respostas são versionados. Respostas de anamnese são JSONB validado pelo backend, enquanto estado, relacionamentos e datas permanecem em colunas relacionais.
+
+| Tabela | Chaves e finalidade |
+|---|---|
+| clinics | PK id, nome, timezone e estado do tenant |
+| users | PK id, e-mail único normalizado, hash de senha e estado |
+| clinic_memberships | PK id, FK clinic_id e user_id, papel e unicidade do vínculo |
+| auth_sessions | PK id, FK user_id, hash único do token, expiração e revogação |
+| clients | PK id, FK clinic_id, nome, contato e identificadores opcionais |
+| professionals | PK id, FK clinic_id, vínculo opcional de usuário e dados profissionais |
+| work_days | PK id, FK clinic_id e professional_id, dia e intervalos |
+| questionnaire_versions | PK id, FK clinic_id, número, JSONB e estado de publicação |
+| anamneses | PK id, FK clinic_id, client_id e questionnaire_version_id, status, respostas JSONB e confirmação |
+| public_intake_tokens | PK id, FK clinic_id e anamnesis_id, hash, expiração, revogação e consumo |
+| appointments | PK id, FK clinic_id, client_id e professional_id, início/fim, tipo e status |
+| audit_events | PK id, FK opcional de clínica e usuário, ação, alvo e detalhes sem conteúdo médico |
+
+## Integridade
+
+- FK impede referências ausentes. Chaves estrangeiras compostas clinic_id + objeto impedem relações entre clínicas diferentes. ON DELETE RESTRICT nas relações clínicas históricas de cliente e questionário.
+- Unicidade de e-mail é global por usuário. CPF, quando presente, tem unicidade por clínica.
+- CHECK limita papéis e estados e exige starts_at menor que ends_at.
+- A migration para PostgreSQL cria exclusion constraint GiST para bloquear intervalos sobrepostos em estado pending ou confirmed por clínica e profissional.
+- O modelo não inclui tabela de pagamentos. O material define esse módulo como futuro.
+- A fundação não presume política de exclusão de prontuário. Retenção, bloqueio, anonimização e atendimento a direitos precisam de definição de privacidade.

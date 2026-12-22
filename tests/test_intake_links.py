@@ -1,0 +1,100 @@
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Anamnesis, Client, PublicIntakeToken, QuestionnaireVersion
+from app.questionnaire import QUESTIONNAIRE_V1
+from app.security import hash_token
+from tests.helpers import create_member
+
+
+def setup_intake(db_session: Session, api_client):
+    clinic, owner = create_member(db_session, email="owner@example.test")
+    client = Client(clinic_id=clinic.id, full_name="Cliente Sintético")
+    questionnaire = QuestionnaireVersion(
+        clinic_id=clinic.id,
+        version=1,
+        title=QUESTIONNAIRE_V1["title"],
+        schema_json=QUESTIONNAIRE_V1,
+        is_published=True,
+    )
+    db_session.add_all([client, questionnaire])
+    db_session.commit()
+    login = api_client.post(
+        "/api/v1/auth/login",
+        json={"email": owner.email, "password": "correct-horse-battery-staple"},
+    )
+    return clinic, client, {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_session: Session):
+    clinic, client, headers = setup_intake(db_session, api_client)
+    created = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/intake-links",
+        headers=headers,
+        json={"client_id": str(client.id), "expires_in_hours": 2},
+    )
+    assert created.status_code == 201
+    payload = created.json()
+    raw_token = payload["token"]
+    access = db_session.scalar(
+        select(PublicIntakeToken).where(PublicIntakeToken.id == payload["id"])
+    )
+    assert access is not None
+    assert access.token_hash == hash_token(raw_token)
+    assert access.token_hash != raw_token
+
+    intake_headers = {"Authorization": f"Intake {raw_token}"}
+    view = api_client.get("/api/v1/public/intake", headers=intake_headers)
+    assert view.status_code == 200
+    assert view.json()["questionnaire_version"] == 1
+
+    saved = api_client.put(
+        "/api/v1/public/intake/answers",
+        headers=intake_headers,
+        json={"answers": {"nome": "Cliente Sintético", "hiv": False}},
+    )
+    assert saved.status_code == 204
+
+    confirmed = api_client.post("/api/v1/public/intake/confirm", headers=intake_headers)
+    assert confirmed.status_code == 200
+    assert confirmed.json()["status"] == "confirmed"
+    assert db_session.query(Anamnesis).one().confirmed_at is not None
+    assert api_client.get("/api/v1/public/intake", headers=intake_headers).status_code == 404
+
+
+def test_public_intake_rejects_unknown_answer_fields(api_client, db_session: Session):
+    clinic, client, headers = setup_intake(db_session, api_client)
+    created = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/intake-links",
+        headers=headers,
+        json={"client_id": str(client.id)},
+    )
+    intake_headers = {"Authorization": f"Intake {created.json()['token']}"}
+    response = api_client.put(
+        "/api/v1/public/intake/answers",
+        headers=intake_headers,
+        json={"answers": {"unknown_field": "not allowed"}},
+    )
+    assert response.status_code == 422
+
+
+def test_expired_link_is_unavailable(api_client, db_session: Session):
+    clinic, _client, headers = setup_intake(db_session, api_client)
+    created = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/intake-links",
+        headers=headers,
+        json={"client_id": str(_client.id)},
+    )
+    raw_token = created.json()["token"]
+    access = db_session.scalar(
+        select(PublicIntakeToken).where(PublicIntakeToken.token_hash == hash_token(raw_token))
+    )
+    access.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db_session.commit()
+    response = api_client.get(
+        "/api/v1/public/intake",
+        headers={"Authorization": f"Intake {raw_token}"},
+    )
+    assert response.status_code == 404
