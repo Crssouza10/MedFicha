@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedFicha — Gestão Completa para Clínicas</title>
+<style>
+  :root{
+    --azul:#1565d8; --azul-escuro:#0d3b8c; --azul-claro:#e8f1fd;
+    --verde:#16a34a; --verde-claro:#dcfce7; --ciano:#0891b2;
+    --laranja:#f59e0b; --laranja-claro:#fef3c7; --vermelho:#dc2626;
+    --roxo:#7c3aed; --roxo-claro:#ede9fe; --rosa:#ec4899; --rosa-claro:#fdf2f8;
+    --texto:#1e293b; --cinza:#64748b; --cinza-claro:#f1f5f9; --bg:#f8fafc;
+    --radius:18px; --sombra:0 10px 30px rgba(21,101,216,.15);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--texto);line-height:1.6}
+  .container{max-width:1200px;margin:0 auto;padding:0 20px}
+  nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);
+      border-bottom:1px solid #e2e8f0;padding:14px 0}
+  nav .container{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.3rem;color:var(--azul-escuro)}
+  .logo span{background:linear-gradient(135deg,var(--azul-escuro),var(--azul));color:#fff;width:42px;height:42px;
+             border-radius:12px;display:grid;place-items:center;font-size:1.25rem}
+  .logo em{font-style:normal;color:var(--verde)}
+  .nav-links{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .nav-links a{text-decoration:none;color:var(--cinza);font-weight:600;font-size:.95rem}
+  .nav-links a:hover{color:var(--azul)}
+  .btn{display:inline-block;padding:12px 22px;border-radius:12px;font-weight:700;text-decoration:none;
+       cursor:pointer;border:none;font-size:.98rem;transition:.25s}
+  .btn-primary{background:var(--azul);color:#fff;box-shadow:var(--sombra)}
+  .btn-primary:hover{background:var(--azul-escuro)}
+  .btn-success{background:var(--verde);color:#fff}
+  .btn-login{background:var(--azul-escuro);color:#fff}
+  .btn-agendar{background:var(--rosa);color:#fff}
+  .btn-agendar:hover{background:#db2777}
+  .btn-sair{background:#fee2e2;color:var(--vermelho);padding:10px 16px;font-size:.88rem}
+
+  .hero{background:linear-gradient(135deg,var(--azul-escuro) 0%,var(--azul) 60%,#3b82f6 100%);
+        color:#fff;padding:70px 0 95px;text-align:center;position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;bottom:-60px;left:50%;transform:translateX(-50%);
+               width:140%;height:120px;background:var(--bg);border-radius:50%}
+  .hero h1{font-size:clamp(1.8rem,4.5vw,3rem);font-weight:900;max-width:840px;margin:0 auto 16px;line-height:1.15}
+  .hero h1 mark{background:rgba(255,255,255,.18);padding:2px 12px;border-radius:10px;color:#7dd3fc}
+  .hero p{font-size:1.15rem;opacity:.92;max-width:660px;margin:0 auto 26px}
+  .selos{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;position:relative;z-index:2}
+  .selos div{background:rgba(255,255,255,.14);padding:10px 18px;border-radius:50px;font-weight:600;font-size:.9rem}
+
+  section{padding:64px 0}
+  .titulo-secao{text-align:center;margin-bottom:44px}
+  .titulo-secao h2{font-size:clamp(1.6rem,4vw,2.3rem);color:var(--azul-escuro);font-weight:900;margin-bottom:8px}
+  .titulo-secao p{color:var(--cinza);font-size:1.05rem}
+
+  .roda-wrap{display:flex;justify-content:center}
+  .roda{width:min(600px,94vw)}
+  .roda text{font-weight:800;fill:#fff;text-anchor:middle}
+  .roda .seg{stroke:#fff;stroke-width:4;cursor:pointer;transition:.25s}
+  .roda .seg:hover{opacity:.8}
+  .legenda{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:26px}
+  .leg-chip{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2e8f0;
+            padding:8px 16px;border-radius:50px;font-weight:700;font-size:.83rem}
+  .leg-chip i{width:14px;height:14px;border-radius:50%;display:inline-block}
+
+  /* ===== NÍVEIS DE ACESSO ===== */
+  .acessos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:26px}
+  .acesso-card{background:#fff;border-radius:var(--radius);padding:32px;box-shadow:var(--sombra);border-top:6px solid var(--azul)}
+  .acesso-card.cliente{border-top-color:var(--verde)}
+  .acesso-card .tag-nivel{display:inline-block;background:var(--azul-claro);color:var(--azul-escuro);
+    font-weight:800;font-size:.8rem;padding:5px 14px;border-radius:50px;margin-bottom:12px}
+  .acesso-card.cliente .tag-nivel{background:var(--verde-claro);color:#166534}
+  .acesso-card h3{font-size:1.35rem;color:var(--azul-escuro);margin-bottom:14px}
+  .acesso-card ul{list-style:none}
+  .acesso-card li{padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:.92rem}
+  .acesso-card li.ok::before{content:"✔ ";color:var(--verde);font-weight:800}
+  .acesso-card li.no::before{content:"✖ ";color:var(--vermelho);font-weight:800}
+
+  .modulos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:26px}
+  .modulo-card{background:#fff;border-radius:var(--radius);padding:30px 26px;box-shadow:var(--sombra);
+               border-top:5px solid var(--azul);position:relative;transition:.3s}
+  .modulo-card:hover{transform:translateY(-5px)}
+  .modulo-card .num{position:absolute;top:-18px;left:24px;color:#fff;width:40px;height:40px;border-radius:50%;
+                    display:grid;place-items:center;font-weight:800;font-size:1.05rem}
+  .modulo-card .icone{font-size:2.6rem;margin-bottom:12px}
+  .modulo-card h3{font-size:1.2rem;color:var(--azul-escuro);margin-bottom:8px}
+  .modulo-card p{color:var(--cinza);font-size:.93rem;margin-bottom:14px}
+  .modulo-card ul{list-style:none;margin-bottom:14px}
+  .modulo-card li{font-size:.87rem;padding:5px 0;border-bottom:1px dashed #e2e8f0}
+  .modulo-card li::before{content:"• ";color:var(--azul);font-weight:800}
+  .status{display:inline-block;padding:5px 14px;border-radius:50px;font-size:.78rem;font-weight:700}
+  .status.publico{background:var(--verde-claro);color:#166534}
+  .status.lock{background:#fee2e2;color:#991b1b}
+  .status.aguardar{background:var(--laranja-claro);color:#92400e}
+  .btn-modulo{margin-top:10px;width:100%;padding:12px;border-radius:10px;font-weight:700;border:none;
+              cursor:pointer;font-size:.92rem;transition:.2s}
+  .btn-modulo.publico{background:var(--verde);color:#fff}
+  .btn-modulo.agendar{background:var(--rosa);color:#fff}
+  .btn-modulo.desativo{background:var(--cinza-claro);color:var(--cinza)}
+  .btn-modulo.ativo{background:var(--azul);color:#fff}
+  .m-azul{border-top-color:var(--azul)} .m-azul .num{background:var(--azul)}
+  .m-verde{border-top-color:var(--verde)} .m-verde .num{background:var(--verde)}
+  .m-ciano{border-top-color:var(--ciano)} .m-ciano .num{background:var(--ciano)}
+  .m-laranja{border-top-color:var(--laranja)} .m-laranja .num{background:var(--laranja)}
+  .m-roxo{border-top-color:var(--roxo)} .m-roxo .num{background:var(--roxo)}
+  .m-vermelho{border-top-color:var(--vermelho)} .m-vermelho .num{background:var(--vermelho)}
+  .m-rosa{border-top-color:var(--rosa)} .m-rosa .num{background:var(--rosa)}
+
+  .modal-overlay{position:fixed;inset:0;background:rgba(13,59,140,.6);backdrop-filter:blur(6px);
+                 z-index:1000;display:none;align-items:center;justify-content:center;padding:20px}
+  .modal-overlay.ativo{display:flex;animation:fadeIn .3s}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .modal{background:#fff;border-radius:24px;max-width:900px;width:100%;max-height:90vh;overflow-y:auto;
+         box-shadow:0 25px 60px rgba(0,0,0,.3);animation:slideUp .4s}
+  .modal-header{background:linear-gradient(135deg,var(--azul-escuro),var(--azul));color:#fff;
+                padding:24px 28px;border-radius:24px 24px 0 0;display:flex;justify-content:space-between;align-items:center}
+  .modal-header.roxo{background:linear-gradient(135deg,#6d28d9,var(--roxo))}
+  .modal-header.verde{background:linear-gradient(135deg,#15803d,var(--verde))}
+  .modal-header.rosa{background:linear-gradient(135deg,#be185d,var(--rosa))}
+  .modal-header h2{font-size:1.3rem;font-weight:800}
+  .modal-header p{opacity:.85;font-size:.86rem}
+  .fechar{background:rgba(255,255,255,.2);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:1.2rem;cursor:pointer}
+  .modal-body{padding:28px}
+
+  .login-box{max-width:440px;margin:0 auto;text-align:center}
+  .login-box .avatar{width:84px;height:84px;border-radius:50%;background:var(--azul-claro);
+                     display:grid;place-items:center;font-size:2.4rem;margin:0 auto 16px}
+  .login-campo{text-align:left;margin-bottom:16px}
+  .login-campo label{font-weight:700;color:var(--azul-escuro);font-size:.88rem;display:block;margin-bottom:6px}
+  .login-campo input{width:100%;padding:14px 16px;border:2px solid #cbd5e1;border-radius:12px;font-size:1rem}
+  .login-hint{background:var(--laranja-claro);border:1px solid var(--laranja);color:#92400e;
+              padding:12px;border-radius:10px;font-size:.83rem;margin-top:16px;text-align:left}
+  .login-hint code{background:#fff;padding:2px 6px;border-radius:5px}
+
+  .enviar-box{background:linear-gradient(180deg,var(--verde-claro),#fff);border:2px dashed var(--verde);
+              border-radius:var(--radius);padding:32px;text-align:center}
+  .enviar-box .icone-grande{font-size:3.6rem;margin-bottom:10px}
+  .enviar-box h3{color:#166534;font-size:1.3rem;margin-bottom:6px}
+  .input-group{max-width:400px;margin:0 auto 16px;text-align:left}
+  .input-group label{display:block;font-weight:700;color:var(--azul-escuro);margin-bottom:6px;font-size:.9rem}
+  .input-group input,.input-group select{width:100%;padding:14px 18px;border:2px solid #cbd5e1;border-radius:12px;font-size:1rem;font-weight:600;background:#fff}
+  .sucesso-msg{background:var(--verde-claro);border:2px solid var(--verde);color:#166534;padding:18px;
+               border-radius:12px;margin-top:18px;display:none;animation:slideUp .3s}
+  .sucesso-msg.ativo{display:block}
+  .sucesso-msg .link-ficha{background:#fff;padding:10px 14px;border-radius:8px;margin-top:10px;
+                           word-break:break-all;font-family:monospace;font-size:.85rem;border:1px solid var(--verde)}
+
+  .agendar-box{background:linear-gradient(180deg,var(--rosa-claro),#fff);border:2px dashed var(--rosa);
+               border-radius:var(--radius);padding:30px}
+  .agendar-box h3{color:#be185d;font-size:1.3rem;margin-bottom:6px;text-align:center}
+  .agendar-box .sub{color:var(--cinza);text-align:center;margin-bottom:24px}
+  .etapa{margin-bottom:22px}
+  .etapa-titulo{font-weight:800;color:var(--azul-escuro);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .num-etapa{background:var(--rosa);color:#fff;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.85rem}
+  .tipos-consulta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media(max-width:600px){.tipos-consulta{grid-template-columns:1fr}}
+  .tipo-card{background:#fff;border:2px solid #e2e8f0;border-radius:14px;padding:18px 14px;cursor:pointer;text-align:center;transition:.25s}
+  .tipo-card:hover{transform:translateY(-3px);border-color:var(--rosa)}
+  .tipo-card.selecionado{background:var(--rosa);color:#fff;border-color:var(--rosa);box-shadow:0 8px 20px rgba(236,72,153,.3)}
+  .tipo-card .ic{font-size:2rem;display:block;margin-bottom:6px}
+  .tipo-card strong{display:block;font-size:1rem}
+  .tipo-card span{font-size:.8rem;opacity:.85}
+  .prof-select-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+  .prof-card{background:#fff;border:2px solid #e2e8f0;border-radius:12px;padding:14px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:.2s}
+  .prof-card:hover,.prof-card.selecionado{border-color:var(--rosa)}
+  .prof-card.selecionado{background:var(--rosa-claro)}
+  .prof-card .avatar{width:46px;height:46px;border-radius:50%;background:var(--roxo);color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0}
+  .prof-card .info strong{display:block;font-size:.95rem}
+  .prof-card .info span{color:var(--cinza);font-size:.8rem}
+  .data-input{width:100%;padding:14px;border:2px solid #cbd5e1;border-radius:12px;font-size:1rem;font-weight:600;background:#fff}
+  .horarios{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .horario{padding:9px 15px;border:2px solid #e2e8f0;border-radius:9px;background:#fff;cursor:pointer;font-weight:600;font-size:.9rem}
+  .horario.selecionado{background:var(--rosa);color:#fff;border-color:var(--rosa)}
+  .horario.intervalo{background:#fee2e2;color:#991b1b;border-color:var(--vermelho);text-decoration:line-through;cursor:not-allowed;opacity:.6}
+  .info-exp{background:var(--roxo-claro);border:1px solid var(--roxo);padding:10px 14px;border-radius:10px;margin-bottom:10px;font-size:.88rem;color:#5b21b6;display:none}
+  .info-exp.ativo{display:block}
+  .btn-confirmar-ag{background:var(--rosa);color:#fff;padding:15px;border-radius:12px;font-weight:700;border:none;cursor:pointer;font-size:1.05rem;width:100%;margin-top:16px}
+  .resumo-linha{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #fbcfe8;font-size:.92rem}
+  .resumo-linha:last-child{border:none}
+
+  .tabela-wrap{margin-top:24px;overflow-x:auto;border-radius:14px;border:2px solid #e2e8f0}
+  .tabela-wrap h4{padding:14px 16px;background:var(--rosa);color:#fff;font-size:1rem}
+  table{width:100%;border-collapse:collapse;background:#fff;min-width:700px}
+  thead{background:var(--cinza-claro)}
+  th{padding:12px 10px;text-align:left;font-size:.78rem;text-transform:uppercase;color:var(--cinza)}
+  td{padding:12px 10px;border-bottom:1px solid #e2e8f0;font-size:.88rem}
+  tbody tr:hover{background:var(--cinza-claro)}
+  .tipo-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:50px;font-size:.75rem;font-weight:700}
+  .tipo-avaliacao{background:#dbeafe;color:#1e40af}
+  .tipo-retorno{background:var(--laranja-claro);color:#92400e}
+  .tipo-outros{background:#e0e7ff;color:#3730a3}
+  .status-ag{padding:4px 10px;border-radius:50px;font-size:.75rem;font-weight:700}
+  .status-ag.confirmado{background:var(--verde-claro);color:#166534}
+  .status-ag.pendente{background:var(--laranja-claro);color:#92400e}
+  .btn-cancelar-ag{background:#fff;color:var(--vermelho);border:2px solid var(--vermelho);padding:5px 10px;border-radius:8px;font-weight:700;cursor:pointer;font-size:.78rem}
+  .contador{background:var(--roxo);color:#fff;font-size:.8rem;font-weight:700;padding:4px 12px;border-radius:50px}
+
+  .abas{display:flex;gap:10px;margin-bottom:24px;background:var(--cinza-claro);padding:6px;border-radius:14px;flex-wrap:wrap}
+  .aba{flex:1;min-width:130px;padding:13px;border:none;background:transparent;border-radius:10px;cursor:pointer;font-weight:700;font-size:.92rem;color:var(--cinza);display:flex;align-items:center;justify-content:center;gap:8px}
+  .aba.ativa{background:#fff;color:var(--azul);box-shadow:0 4px 12px rgba(21,101,216,.15)}
+  .aba .badge{background:var(--vermelho);color:#fff;font-size:.72rem;padding:2px 8px;border-radius:50px}
+  .conteudo-aba{display:none}
+  .conteudo-aba.ativo{display:block;animation:fadeIn .3s}
+
+  .fichas-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+  .fichas-header h3{color:var(--azul-escuro);font-size:1.15rem}
+  .filtro{padding:9px 13px;border:2px solid #e2e8f0;border-radius:10px;font-weight:600;background:#fff}
+  .ficha-card{background:#fff;border:2px solid #e2e8f0;border-radius:14px;padding:18px;margin-bottom:14px}
+  .ficha-topo{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+  .ficha-info h4{color:var(--azul-escuro);font-size:1.05rem}
+  .ficha-info .meta{color:var(--cinza);font-size:.83rem}
+  .status-tag{padding:5px 12px;border-radius:50px;font-size:.76rem;font-weight:700;text-transform:uppercase}
+  .status-tag.preenchida{background:var(--laranja-claro);color:#92400e}
+  .status-tag.confirmada{background:var(--verde-claro);color:#166534}
+  .ficha-dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;background:var(--cinza-claro);padding:12px;border-radius:10px;margin-bottom:12px}
+  .dado-item{font-size:.86rem}
+  .dado-item strong{display:block;color:var(--cinza);font-size:.7rem;text-transform:uppercase}
+  .ficha-queixa{background:var(--azul-claro);padding:12px;border-radius:10px;margin-bottom:12px;border-left:4px solid var(--azul)}
+  .ficha-queixa strong{color:var(--azul-escuro);font-size:.8rem;display:block}
+  .ficha-acoes{display:flex;gap:8px;flex-wrap:wrap}
+  .btn-salvar{background:var(--verde);color:#fff;padding:10px 18px;border-radius:10px;font-weight:700;border:none;cursor:pointer;font-size:.88rem}
+  .btn-pdf{background:#fff;color:var(--azul);border:2px solid var(--azul);padding:10px 18px;border-radius:10px;font-weight:700;cursor:pointer;font-size:.88rem}
+  .ficha-salva{background:var(--verde-claro)!important;border-color:var(--verde)!important}
+
+  .agenda-box{background:#fff;border:2px solid var(--azul);border-radius:var(--radius);padding:26px}
+  .agenda-box h3{color:var(--azul-escuro);margin-bottom:14px}
+  .agenda-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:700px){.agenda-grid{grid-template-columns:1fr}}
+  .agenda-coluna h4{color:var(--azul);margin-bottom:10px}
+  .profissional-item{background:var(--cinza-claro);padding:13px;border-radius:10px;margin-bottom:10px;display:flex;align-items:center;gap:12px;cursor:pointer;border:2px solid transparent}
+  .profissional-item:hover{border-color:var(--azul)}
+  .profissional-item .avatar{width:46px;height:46px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0}
+  .profissional-item .info strong{display:block}
+  .profissional-item .info span{color:var(--cinza);font-size:.83rem}
+
+  .prof-agenda-box{background:#fff;border:2px solid var(--verde);border-radius:var(--radius);padding:26px}
+  .prof-agenda-box h3{color:var(--verde);margin-bottom:14px}
+  .semana-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:16px}
+  @media(max-width:700px){.semana-grid{grid-template-columns:repeat(4,1fr)}}
+  .dia-semana{background:var(--cinza-claro);padding:12px 6px;border-radius:10px;text-align:center;font-size:.85rem}
+  .dia-semana.ocupado{background:var(--laranja-claro);border:2px solid var(--laranja)}
+  .dia-semana.livre{background:var(--verde-claro);border:2px solid var(--verde)}
+  .consulta-item{background:var(--cinza-claro);padding:13px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .consulta-item .cliente{font-weight:700}
+  .consulta-item .hora{color:var(--azul);font-weight:700}
+
+  .crud-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+  .crud-toolbar h3{color:var(--roxo)}
+  .btn-novo{background:var(--roxo);color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;border:none;cursor:pointer}
+  .btn-novo.azul{background:var(--azul)}
+  .form-prof{background:linear-gradient(180deg,var(--roxo-claro),#fff);border:2px solid var(--roxo);border-radius:var(--radius);padding:24px;margin-bottom:22px;display:none}
+  .form-prof.ativo{display:block;animation:slideUp .3s}
+  .form-prof.azul{background:linear-gradient(180deg,var(--azul-claro),#fff);border-color:var(--azul)}
+  .form-prof h4{color:#6d28d9;margin-bottom:16px}
+  .form-prof.azul h4{color:var(--azul-escuro)}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:700px){.form-grid{grid-template-columns:1fr}}
+  .form-campo label{font-weight:700;color:var(--azul-escuro);margin-bottom:5px;font-size:.86rem;display:block}
+  .form-campo input,.form-campo select{padding:12px 14px;border:2px solid #cbd5e1;border-radius:10px;font-size:.98rem;font-weight:600;background:#fff;width:100%}
+  .dias-check{display:flex;flex-wrap:wrap;gap:7px}
+  .dia-chip{position:relative}
+  .dia-chip input{position:absolute;opacity:0}
+  .dia-chip label{display:inline-block;padding:8px 12px;border:2px solid #cbd5e1;border-radius:9px;cursor:pointer;font-weight:700;font-size:.8rem;color:var(--cinza);background:#fff}
+  .dia-chip input:checked + label{background:var(--roxo);color:#fff;border-color:var(--roxo)}
+  .horario-pares{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .horario-pares input{width:105px}
+  .horario-pares span{color:var(--cinza);font-weight:700}
+  .campo-intervalo{background:#fff;border:2px dashed var(--roxo);border-radius:12px;padding:14px}
+  .hint{font-size:.76rem;color:var(--cinza);margin-top:4px}
+  .form-acoes{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .btn-salvar-prof{background:var(--verde);color:#fff;padding:12px 24px;border-radius:10px;font-weight:700;border:none;cursor:pointer}
+  .btn-cancelar{background:#fff;color:var(--cinza);border:2px solid #e2e8f0;padding:12px 24px;border-radius:10px;font-weight:700;cursor:pointer}
+  .cel-nome{font-weight:700;color:var(--azul-escuro)}
+  .cel-intervalo{color:var(--vermelho);font-weight:700}
+  .mini-dia{background:var(--roxo);color:#fff;font-size:.68rem;font-weight:800;padding:3px 7px;border-radius:6px;margin-right:3px}
+  .btn-editar{background:#fff;color:var(--azul);border:2px solid var(--azul);padding:6px 12px;border-radius:8px;font-weight:700;cursor:pointer;font-size:.8rem}
+  .btn-excluir{background:#fff;color:var(--vermelho);border:2px solid var(--vermelho);padding:6px 12px;border-radius:8px;font-weight:700;cursor:pointer;font-size:.8rem}
+  .acoes-cel{display:flex;gap:6px;flex-wrap:wrap}
+  .vazio-msg{text-align:center;padding:34px;color:var(--cinza);background:#fff;border:2px dashed #cbd5e1;border-radius:14px}
+
+  .badge-leitura{background:var(--laranja-claro);color:#92400e;font-weight:800;font-size:.8rem;padding:6px 16px;border-radius:50px;display:inline-block;margin-bottom:16px}
+
+  .toast{position:fixed;bottom:26px;right:26px;background:var(--verde);color:#fff;padding:15px 22px;border-radius:12px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:2000;display:none}
+  .toast.ativo{display:block;animation:slideUp .3s}
+  .toast.roxo{background:var(--roxo)} .toast.vermelho{background:var(--vermelho)} .toast.azul{background:var(--azul)} .toast.rosa{background:var(--rosa)}
+
+  footer{background:var(--azul-escuro);color:#cbd5e1;text-align:center;padding:30px 20px;margin-top:60px}
+  .reveal{opacity:0;transform:translateY(26px);transition:.7s}
+  .reveal.visivel{opacity:1;transform:none}
+  @media(max-width:768px){.nav-links a:not(.btn){display:none}.hero{padding:46px 0 76px}.modal-body{padding:18px}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="container">
+    <div class="logo"><span>🧠</span> Med<em>Ficha</em></div>
+    <div class="nav-links">
+      <a href="#infografico">O Sistema</a>
+      <a href="#acessos">Acessos</a>
+      <a href="#modulos">Módulos</a>
+      <a href="#" id="btnMinhaFicha" class="btn btn-success" style="display:none" onclick="abrirModal('minha-ficha');return false;">📄 Minha Ficha</a>
+      <a href="#" id="btnLoginNav" class="btn btn-login" onclick="abrirModal('login');return false;">🔐 Login</a>
+      <a href="#" id="btnSair" class="btn btn-sair" style="display:none" onclick="sair();return false;">🚪 Sair</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container">
+    <h1><mark>MedFicha</mark> — o sistema completo da sua clínica</h1>
+    <p>Ficha de anamnese por voz, agendamento inteligente e gestão de profissionais — tudo em um só lugar, 100% gratuito.</p>
+    <div class="selos">
+      <div>🎤 Ficha por voz</div>
+      <div>🗓️ Agendamento livre</div>
+      <div>🔐 Níveis de acesso</div>
+    </div>
+  </div>
+</header>
+
+<!-- INFOGRÁFICO 7 MÓDULOS -->
+<section id="infografico">
+  <div class="container">
+    <div class="titulo-secao reveal">
+      <h2>🧩 O Sistema MedFicha</h2>
+      <p>7 módulos integrados — incluindo o novo <strong>Módulo Avaliação</strong></p>
+    </div>
+    <div class="roda-wrap reveal">
+      <svg class="roda" viewBox="0 0 400 400">
+        <path class="seg" fill="#ec4899" d="M200,20 A180,180 0 0 1 340.73,87.77 L256.29,155.11 A72,72 0 0 0 200,128 Z"/>
+        <path class="seg" fill="#1565d8" d="M340.73,87.77 A180,180 0 0 1 375.49,240.05 L270.19,216.02 A72,72 0 0 0 256.29,155.11 Z"/>
+        <path class="seg" fill="#16a34a" d="M375.49,240.05 A180,180 0 0 1 278.10,362.17 L231.24,264.87 A72,72 0 0 0 270.19,216.02 Z"/>
+        <path class="seg" fill="#0891b2" d="M278.10,362.17 A180,180 0 0 1 121.90,362.17 L168.76,264.87 A72,72 0 0 0 231.24,264.87 Z"/>
+        <path class="seg" fill="#f59e0b" d="M121.90,362.17 A180,180 0 0 1 24.51,240.05 L129.81,216.02 A72,72 0 0 0 168.76,264.87 Z"/>
+        <path class="seg" fill="#7c3aed" d="M24.51,240.05 A180,180 0 0 1 59.27,87.77 L143.71,155.11 A72,72 0 0 0 129.81,216.02 Z"/>
+        <path class="seg" fill="#dc2626" d="M59.27,87.77 A180,180 0 0 1 200,20 L200,128 A72,72 0 0 0 143.71,155.11 Z"/>
+        <circle cx="200" cy="200" r="70" fill="#fff"/>
+        <text x="200" y="196" font-size="22" font-weight="900" fill="#0d3b8c">MedFicha</text>
+        <text x="200" y="220" font-size="12" fill="#16a34a" font-weight="700">+ Gestão Clínica</text>
+        <text x="255" y="84" font-size="11">Avaliação</text><text x="255" y="98" font-size="9">🌐 público</text>
+        <text x="322" y="168" font-size="10">Cadastro do</text><text x="322" y="182" font-size="10">Cliente</text>
+        <text x="298" y="274" font-size="10">Agenda do</text><text x="298" y="288" font-size="10">Cliente</text>
+        <text x="200" y="322" font-size="10">Agenda do</text><text x="200" y="336" font-size="10">Profissional</text>
+        <text x="102" y="274" font-size="10">Pagamento</text>
+        <text x="78" y="168" font-size="10">Cadastro do</text><text x="78" y="182" font-size="10">Profissional</text>
+        <text x="145" y="84" font-size="10">Controle dos</text><text x="145" y="98" font-size="10">Colaboradores</text>
+      </svg>
+    </div>
+    <div class="legenda reveal">
+      <div class="leg-chip"><i style="background:#ec4899"></i>🩺 Módulo Avaliação</div>
+      <div class="leg-chip"><i style="background:#1565d8"></i>📋 Cadastro do Cliente</div>
+      <div class="leg-chip"><i style="background:#16a34a"></i>📅 Agenda do Cliente</div>
+      <div class="leg-chip"><i style="background:#0891b2"></i>🗓️ Agenda do Profissional</div>
+      <div class="leg-chip"><i style="background:#f59e0b"></i>💳 Pagamento</div>
+      <div class="leg-chip"><i style="background:#7c3aed"></i>👨‍⚕️ Cadastro do Profissional</div>
+      <div class="leg-chip"><i style="background:#dc2626"></i>👥 Controle de Colaboradores</div>
+    </div>
+  </div>
+</section>
+
+<!-- NÍVEIS DE ACESSO -->
+<section id="acessos">
+  <div class="container">
+    <div class="titulo-secao reveal">
+      <h2>🔐 Níveis de Acesso</h2>
+      <p>Cada perfil vê exatamente o que deve ver</p>
+    </div>
+    <div class="acessos-grid">
+      <div class="acesso-card reveal">
+        <span class="tag-nivel">NÍVEL 1 — ACESSO TOTAL</span>
+        <h3>🧑‍💼 Atendente / Colaborador</h3>
+        <ul>
+          <li class="ok">CRUD completo de clientes (criar, alterar, excluir)</li>
+          <li class="ok">CRUD de profissionais com dias, horários e intervalo</li>
+          <li class="ok">Ver e gerenciar todas as fichas anamnese</li>
+          <li class="ok">Gerenciar todos os agendamentos</li>
+          <li class="ok">Enviar fichas via WhatsApp</li>
+        </ul>
+      </div>
+      <div class="acesso-card cliente reveal">
+        <span class="tag-nivel">NÍVEL 2 — SOMENTE LEITURA</span>
+        <h3>🙋 Cliente</h3>
+        <ul>
+          <li class="ok">Acessar o Módulo Avaliação (público, sem login)</li>
+          <li class="ok">Ler a própria ficha de cadastro</li>
+          <li class="no">Não cria, altera ou exclui registros</li>
+          <li class="no">Não vê fichas de outros clientes</li>
+          <li class="no">Sem acesso aos módulos administrativos</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MÓDULOS -->
+<section id="modulos" style="background:var(--azul-claro)">
+  <div class="container">
+    <div class="titulo-secao reveal">
+      <h2>🧱 Módulos do Sistema</h2>
+      <p>O <strong>Módulo Avaliação</strong> é público. Os demais exigem login do atendente.</p>
+    </div>
+    <div class="modulos-grid">
+
+      <!-- 1: MÓDULO AVALIAÇÃO (PÚBLICO) -->
+      <div class="modulo-card m-rosa reveal">
+        <div class="num">1</div>
+        <div class="icone">🩺</div>
+        <h3>Módulo Avaliação</h3>
+        <p>O cliente mesmo envia a ficha para si e agenda sua avaliação — <strong>sem precisar de login</strong>.</p>
+        <ul>
+          <li>Ficha de anamnese por voz 🎤</li>
+          <li>Agendamento: Avaliação / Retorno / Outros</li>
+          <li>Horários respeitam o expediente do profissional</li>
+        </ul>
+        <span class="status publico">🌐 ACESSO PÚBLICO</span>
+        <button class="btn-modulo publico" onclick="abrirModal('ficha-publica')">📋 Acessar Ficha Cadastral</button>
+        <button class="btn-modulo agendar" onclick="abrirModal('agendar-publico')">🗓️ Agendar Avaliação</button>
+      </div>
+
+      <!-- 2: CADASTRO DO CLIENTE (LOGIN + CRUD) -->
+      <div class="modulo-card m-azul reveal">
+        <div class="num">2</div>
+        <div class="icone">📋</div>
+        <h3>Cadastro do Cliente</h3>
+        <p>CRUD de clientes da clínica — <strong>exclusivo do atendente (Nível 1)</strong>.</p>
+        <ul>
+          <li>➕ Criar / ✏️ Alterar / 🗑️ Excluir clientes</li>
+          <li>Nome, telefone, nascimento, CPF, gênero</li>
+          <li>Cliente (Nível 2) tem somente leitura da própria ficha</li>
+        </ul>
+        <span class="status lock">🔒 REQUER LOGIN</span>
+        <button class="btn-modulo desativo" data-modal="clientes">🔐 Acessar após Login</button>
+      </div>
+
+      <!-- 3: AGENDA CLIENTE -->
+      <div class="modulo-card m-verde reveal">
+        <div class="num">3</div>
+        <div class="icone">📅</div>
+        <h3>Agenda do Cliente</h3>
+        <p>Consulta da ficha anamnese pronta e marcação de consulta.</p>
+        <ul><li>Ficha preenchida</li><li>Escolha de profissional</li><li>Horários por expediente</li></ul>
+        <span class="status lock">🔒 REQUER LOGIN</span>
+        <button class="btn-modulo desativo" data-modal="agenda-cliente">🔐 Acessar após Login</button>
+      </div>
+
+      <!-- 4: AGENDA PROFISSIONAL -->
+      <div class="modulo-card m-ciano reveal">
+        <div class="num">4</div>
+        <div class="icone">🗓️</div>
+        <h3>Agenda do Profissional</h3>
+        <p>Rotina de consultas, visualização semanal e encaixes.</p>
+        <ul><li>Semana organizada</li><li>Dias livres e ocupados</li><li>Próximas consultas</li></ul>
+        <span class="status lock">🔒 REQUER LOGIN</span>
+        <button class="btn-modulo desativo" data-modal="agenda-profissional">🔐 Acessar após Login</button>
+      </div>
+
+      <!-- 5: CADASTRO PROFISSIONAL -->
+      <div class="modulo-card m-roxo reveal">
+        <div class="num">5</div>
+        <div class="icone">👨‍⚕️</div>
+        <h3>Cadastro do Profissional</h3>
+        <p>CRUD: nome, telefone, dias, horário e intervalo de trabalho.</p>
+        <ul><li>➕ Criar / ✏️ Editar / 🗑️ Excluir</li><li>Intervalo respeitado na agenda</li></ul>
+        <span class="status lock">🔒 REQUER LOGIN</span>
+        <button class="btn-modulo desativo" data-modal="profissional">🔐 Acessar após Login</button>
+      </div>
+
+      <!-- 6: PAGAMENTO -->
+      <div class="modulo-card m-laranja reveal">
+        <div class="num">6</div>
+        <div class="icone">💳</div>
+        <h3>Pagamento</h3>
+        <p>Formas de pagamento, recibos e financeiro.</p>
+        <ul><li>⏳ Aguardando análise de forma de pagamento</li></ul>
+        <span class="status aguardar">⏳ AGUARDAR</span>
+        <button class="btn-modulo desativo" disabled>Em desenvolvimento</button>
+      </div>
+
+      <!-- 7: COLABORADORES -->
+      <div class="modulo-card m-vermelho reveal">
+        <div class="num">7</div>
+        <div class="icone">👥</div>
+        <h3>Controle de Colaboradores</h3>
+        <p>Equipe, escalas e permissões.</p>
+        <ul><li>⏳ Aguardando legislação 5x2</li></ul>
+        <span class="status aguardar">⏳ AGUARDAR</span>
+        <button class="btn-modulo desativo" disabled>Em desenvolvimento</button>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- LOGIN -->
+<div class="modal-overlay" id="modal-login">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <div><h2>🔐 Login — MedFicha</h2><p>Selecione seu perfil de acesso</p></div>
+      <button class="fechar" onclick="fecharModal('login')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="login-box">
+        <div class="avatar">🧑‍💼</div>
+        <div class="login-campo"><label>👤 Usuário</label><input type="text" id="loginUser" placeholder="Digite seu usuário"></div>
+        <div class="login-campo"><label>🔑 Senha</label><input type="password" id="loginPass" placeholder="Digite sua senha"></div>
+        <button class="btn btn-primary" style="width:100%;padding:15px" onclick="fazerLogin()">Entrar no Sistema</button>
+        <div class="login-hint">
+          💡 <strong>Demonstração:</strong><br>
+          🧑‍💼 Atendente (Nível 1): <code>admin</code> / <code>medficha</code> — acesso total<br>
+          🙋 Cliente (Nível 2): <code>cliente</code> / <code>123</code> — somente leitura da própria ficha
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FICHA PÚBLICA -->
+<div class="modal-overlay" id="modal-ficha-publica">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header verde">
+      <div><h2>📋 Ficha Cadastral</h2><p>Receba sua ficha de anamnese no seu WhatsApp</p></div>
+      <button class="fechar" onclick="fecharModal('ficha-publica')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="enviar-box">
+        <div class="icone-grande">🙋</div>
+        <h3>É você quem envia a ficha para si!</h3>
+        <p style="color:var(--cinza);margin-bottom:20px">Informe seu celular. O MedFicha gera sua ficha única para preencher <strong>por voz</strong>.</p>
+        <div class="input-group"><label>📱 Seu Telefone (WhatsApp)</label>
+          <input type="tel" id="telPublico" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
+        <button class="btn btn-success" style="width:100%;max-width:400px;padding:16px;font-size:1.05rem" onclick="gerarFichaPublica()">📲 Enviar Ficha para Mim</button>
+        <div class="sucesso-msg" id="msgPublica"><strong>✅ Sua ficha foi gerada!</strong>
+          <div class="link-ficha" id="linkPublica"></div>
+          <button class="btn btn-success" style="margin-top:12px;width:100%" onclick="mostrarToast('🎤 Abrindo ficha por voz...')">🎤 Começar a Preencher</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CADASTRO DO CLIENTE (CRUD — NÍVEL 1) ===== -->
+<div class="modal-overlay" id="modal-clientes">
+  <div class="modal">
+    <div class="modal-header">
+      <div><h2>📋 Cadastro do Cliente</h2><p>Nível 1 — Atendente | CRUD completo</p></div>
+      <button class="fechar" onclick="fecharModal('clientes')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="crud-toolbar">
+        <h3 style="color:var(--azul-escuro)">Clientes <span class="contador" style="background:var(--azul)" id="contadorCli">0</span></h3>
+        <button class="btn-novo azul" onclick="novoCliente()">➕ Novo Cliente</button>
+      </div>
+      <div class="form-prof azul" id="formCli">
+        <h4 id="formCliTitulo">➕ Cadastrar Novo Cliente</h4>
+        <input type="hidden" id="cliId">
+        <div class="form-grid">
+          <div class="form-campo"><label>👤 Nome Completo</label><input type="text" id="cliNome" placeholder="Ex: Maria da Silva"></div>
+          <div class="form-campo"><label>📱 Telefone</label><input type="tel" id="cliTel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
+          <div class="form-campo"><label>🎂 Data de Nascimento</label><input type="date" id="cliNasc"></div>
+          <div class="form-campo"><label>🔢 CPF</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="14"></div>
+          <div class="form-campo" style="grid-column:1/-1"><label>⚧ Gênero</label>
+            <select id="cliGenero"><option value="">Selecione</option><option>Feminino</option><option>Masculino</option><option>Outro</option></select></div>
+        </div>
+        <div class="form-acoes"><button class="btn-salvar-prof" onclick="salvarCliente()">💾 Salvar Cliente</button>
+          <button class="btn-cancelar" onclick="cancelarCli()">Cancelar</button></div>
+      </div>
+      <div class="tabela-wrap" style="margin-top:0">
+        <table><thead><tr><th>Nome</th><th>Telefone</th><th>Nascimento</th><th>CPF</th><th>Gênero</th><th>Ações</th></tr></thead>
+        <tbody id="tabelaCli"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MINHA FICHA (NÍVEL 2 — SOMENTE LEITURA) ===== -->
+<div class="modal-overlay" id="modal-minha-ficha">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-header verde">
+      <div><h2>📄 Minha Ficha de Cadastro</h2><p>Nível 2 — Cliente | Somente leitura</p></div>
+      <button class="fechar" onclick="fecharModal('minha-ficha')">✕</button>
+    </div>
+    <div class="modal-body">
+      <span class="badge-leitura">🔒 Você visualiza apenas seus próprios dados. Para alterações, procure a recepção.</span>
+      <div class="ficha-card" style="border-color:var(--verde)">
+        <div class="ficha-topo"><div class="ficha-info"><h4>👤 Eliane Amorzinho</h4><div class="meta">🆔 C1 • 📱 (61) 99151-5379</div></div>
+          <span class="status-tag confirmada">✅ Cadastrada</span></div>
+        <div class="ficha-dados">
+          <div class="dado-item"><strong>Nascimento</strong><span>15/03/1958</span></div>
+          <div class="dado-item"><strong>Gênero</strong><span>Feminino</span></div>
+          <div class="dado-item"><strong>CPF</strong><span>123.456.789-00</span></div>
+          <div class="dado-item"><strong>Alergias</strong><span>Nenhuma</span></div></div>
+        <div class="ficha-queixa"><strong>🩺 Queixa Principal</strong><p>Dores constantes na lombar e dificuldade para dormir.</p></div>
+        <div class="ficha-queixa" style="background:var(--verde-claro);border-left-color:var(--verde)">
+          <strong style="color:var(--verde)">📋 Histórico</strong><p>Hipertensão controlada, cirurgia de joelho em 2019.</p></div>
+        <div class="ficha-acoes">
+          <button class="btn-pdf" onclick="mostrarToast('📄 Gerando PDF da sua ficha...')">📄 Baixar Minha Ficha (PDF)</button>
+          <button class="btn-modulo agendar" style="margin:0;max-width:220px" onclick="fecharModal('minha-ficha');abrirModal('agendar-publico')">🗓️ Agendar Avaliação</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AGENDAR AVALIAÇÃO (PÚBLICO) -->
+<div class="modal-overlay" id="modal-agendar-publico">
+  <div class="modal">
+    <div class="modal-header rosa">
+      <div><h2>🗓️ Agendar Avaliação</h2><p>Agende sem precisar de login</p></div>
+      <button class="fechar" onclick="fecharModal('agendar-publico')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="agendar-box">
+        <h3>📅 Agende sua Consulta</h3>
+        <p class="sub">Você receberá a confirmação no seu WhatsApp.</p>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">1</span> Seus dados</div>
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px">
+            <div class="input-group" style="margin:0"><label>👤 Nome completo</label><input type="text" id="agNome" placeholder="Ex: Maria da Silva"></div>
+            <div class="input-group" style="margin:0"><label>📱 WhatsApp</label><input type="tel" id="agTel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
+          </div></div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">2</span> Tipo de consulta</div>
+          <div class="tipos-consulta">
+            <div class="tipo-card" onclick="selecionarTipo(this,'Avaliação')"><span class="ic">🩺</span><strong>Avaliação</strong><span>Primeira consulta</span></div>
+            <div class="tipo-card" onclick="selecionarTipo(this,'Retorno')"><span class="ic">🔄</span><strong>Retorno</strong><span>Reavaliação</span></div>
+            <div class="tipo-card" onclick="selecionarTipo(this,'Outros')"><span class="ic">📋</span><strong>Outros</strong><span>Outra finalidade</span></div>
+          </div></div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">3</span> Profissional</div>
+          <div class="prof-select-grid" id="profSelectGrid"></div></div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">4</span> Data</div>
+          <input type="date" class="data-input" id="agData" onchange="atualizarHorariosAg()"></div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">5</span> Horário</div>
+          <div class="info-exp" id="infoExpAg"></div>
+          <div class="horarios" id="horariosAg"><div style="color:var(--cinza);font-size:.9rem">👆 Selecione profissional e data…</div></div></div>
+        <button class="btn-confirmar-ag" onclick="confirmarAgendamentoPublico()">✅ Confirmar Agendamento</button>
+        <div class="sucesso-msg" id="msgAgendamento" style="background:var(--rosa-claro);border-color:var(--rosa);color:#9d174d">
+          <strong>🎉 Agendamento confirmado!</strong>
+          <div id="resumoAg" style="margin-top:12px;background:#fff;padding:14px;border-radius:10px;text-align:left"></div></div>
+      </div>
+      <div class="tabela-wrap">
+        <h4>📋 Agendamentos <span class="contador" id="contadorAg" style="background:#fff;color:var(--rosa)">0</span></h4>
+        <table><thead><tr><th>Cliente</th><th>Telefone</th><th>Tipo</th><th>Profissional</th><th>Data</th><th>Horário</th><th>Status</th><th>Ação</th></tr></thead>
+        <tbody id="tabelaAgendamentos"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAINEL ATENDENTE -->
+<div class="modal-overlay" id="modal-cadastro">
+  <div class="modal">
+    <div class="modal-header">
+      <div><h2>🧑‍💼 Painel do Atendente</h2><p>Nível 1 — acesso total</p></div>
+      <button class="fechar" onclick="fecharModal('cadastro')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="abas">
+        <button class="aba ativa" onclick="trocarAba('cadastro','enviar',this)">📤 Criar Ficha</button>
+        <button class="aba" onclick="trocarAba('cadastro','recebidas',this)">📋 Fichas <span class="badge" id="badge-cadastro">3</span></button>
+        <button class="aba" onclick="trocarAba('cadastro','agendamentos',this)">🗓️ Agendamentos <span class="badge" id="badge-ag">2</span></button>
+      </div>
+      <div class="conteudo-aba ativo" id="cadastro-enviar">
+        <div class="enviar-box" style="background:linear-gradient(180deg,var(--azul-claro),#fff);border-color:var(--azul)">
+          <div class="icone-grande">📤</div>
+          <h3 style="color:var(--azul-escuro)">Criar Ficha para o Cliente</h3>
+          <div class="input-group"><label>📱 Telefone do Cliente</label>
+            <input type="tel" id="telefone-cad" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
+          <button class="btn btn-primary" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">📤 Enviar Ficha Anamnese</button>
+          <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Ficha criada!</strong>
+            <div class="link-ficha" id="linkFicha-cad"></div>
+            <button class="btn btn-success" style="margin-top:10px;width:100%" onclick="copiarLink()">📋 Copiar Link</button></div>
+        </div>
+      </div>
+      <div class="conteudo-aba" id="cadastro-recebidas">
+        <div class="fichas-header"><h3>📋 Fichas Preenchidas</h3>
+          <select class="filtro" id="filtro-cad" onchange="renderizarFichas()"><option value="todas">Todas</option>
+          <option value="preenchida">Preenchidas</option><option value="confirmada">Confirmadas</option></select></div>
+        <div id="listaFichas-cad"></div>
+      </div>
+      <div class="conteudo-aba" id="cadastro-agendamentos">
+        <div class="tabela-wrap" style="margin-top:0">
+          <table><thead><tr><th>Cliente</th><th>Tipo</th><th>Profissional</th><th>Data</th><th>Horário</th><th>Status</th></tr></thead>
+          <tbody id="tabelaAgendamentosAdmin"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CRUD PROFISSIONAL -->
+<div class="modal-overlay" id="modal-profissional">
+  <div class="modal">
+    <div class="modal-header roxo">
+      <div><h2>👨‍⚕️ Cadastro do Profissional</h2><p>CRUD — nome, telefone, dias, horário e intervalo</p></div>
+      <button class="fechar" onclick="fecharModal('profissional')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="crud-toolbar"><h3>Profissionais <span class="contador" id="contadorProf">0</span></h3>
+        <button class="btn-novo" onclick="novoProfissional()">➕ Novo Profissional</button></div>
+      <div class="form-prof" id="formProf">
+        <h4 id="formProfTitulo">➕ Cadastrar Novo Profissional</h4>
+        <input type="hidden" id="profId">
+        <div class="form-grid">
+          <div class="form-campo"><label>1️⃣ Nome do Profissional</label><input type="text" id="profNome" placeholder="Ex: Dr. Carlos Silva"></div>
+          <div class="form-campo"><label>2️⃣ Telefone de Contato</label><input type="tel" id="profTel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
+          <div class="form-campo" style="grid-column:1/-1"><label>3️⃣ Dias de Trabalho</label>
+            <div class="dias-check" id="diasCheck">
+              <div class="dia-chip"><input type="checkbox" id="d_seg" value="SEG"><label for="d_seg">SEG</label></div>
+              <div class="dia-chip"><input type="checkbox" id="d_ter" value="TER"><label for="d_ter">TER</label></div>
+              <div class="dia-chip"><input type="checkbox" id="d_qua" value="QUA"><label for="d_qua">QUA</label></div>
+              <div class="dia-chip"><input type="checkbox" id="d_qui" value="QUI"><label for="d_qui">QUI</label></div>
+              <div class="dia-chip"><input type="checkbox" id="d_sex" value="SEX"><label for="d_sex">SEX</label></div>
+              <div class="dia-chip"><input type="checkbox" id="d_sab" value="SÁB"><label for="d_sab">SÁB</label></div>
+              <div class="dia-chip"><input type="checkbox" id="d_dom" value="DOM"><label for="d_dom">DOM</label></div>
+            </div></div>
+          <div class="form-campo"><label>4️⃣ Horário de Trabalho</label>
+            <div class="horario-pares"><input type="time" id="profHoraIni" value="08:00"><span>até</span><input type="time" id="profHoraFim" value="17:00"></div>
+            <span class="hint">⏰ Expediente diário</span></div>
+          <div class="form-campo"><label>5️⃣ Intervalo de Trabalho</label>
+            <div class="campo-intervalo"><div class="horario-pares"><input type="time" id="profIntIni" value="12:00"><span>até</span><input type="time" id="profIntFim" value="13:00"></div></div>
+            <span class="hint">🍽️ Pausa — removida automaticamente da agenda</span></div>
+        </div>
+        <div class="form-acoes"><button class="btn-salvar-prof" onclick="salvarProfissional()">💾 Salvar</button>
+          <button class="btn-cancelar" onclick="cancelarForm()">Cancelar</button></div>
+      </div>
+      <div class="tabela-wrap" style="margin-top:0">
+        <table><thead><tr><th>Nome</th><th>Telefone</th><th>Dias</th><th>Expediente</th><th>Intervalo</th><th>Ações</th></tr></thead>
+        <tbody id="tabelaProf"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AGENDA CLIENTE -->
+<div class="modal-overlay" id="modal-agenda-cliente">
+  <div class="modal">
+    <div class="modal-header">
+      <div><h2>📅 Agenda do Cliente</h2><p>Ficha + Marcar consulta</p></div>
+      <button class="fechar" onclick="fecharModal('agenda-cliente')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="abas">
+        <button class="aba ativa" onclick="trocarAba('agenda-cliente','ficha',this)">📋 Ficha Anamnese</button>
+        <button class="aba" onclick="trocarAba('agenda-cliente','marcar',this)">📅 Marcar Consulta</button>
+      </div>
+      <div class="conteudo-aba ativo" id="agenda-cliente-ficha">
+        <div class="agenda-box"><h3>📋 Ficha — Eliane Amorzinho</h3>
+          <div class="ficha-card" style="border-color:var(--verde)">
+            <div class="ficha-topo"><div class="ficha-info"><h4>👤 Eliane Amorzinho</h4><div class="meta">🆔 ANM-7X9K2 • 📱 (61) 99151-5379</div></div>
+              <span class="status-tag confirmada">✅ Confirmada</span></div>
+            <div class="ficha-dados">
+              <div class="dado-item"><strong>Nascimento</strong><span>15/03/1958</span></div>
+              <div class="dado-item"><strong>CPF</strong><span>123.456.789-00</span></div>
+              <div class="dado-item"><strong>Alergias</strong><span>Nenhuma</span></div></div>
+            <div class="ficha-queixa"><strong>🩺 Queixa Principal</strong><p>Dores constantes na lombar e dificuldade para dormir.</p></div>
+            <button class="btn btn-success" style="width:100%;padding:14px">📄 Baixar Ficha em PDF</button>
+          </div></div>
+      </div>
+      <div class="conteudo-aba" id="agenda-cliente-marcar">
+        <div class="agenda-box"><h3>📅 Marcar Consulta</h3>
+          <div class="agenda-grid">
+            <div class="agenda-coluna"><h4>👨‍⚕️ Profissional</h4><div id="listaProfAgenda"></div></div>
+            <div class="agenda-coluna"><h4>🕐 Horários</h4>
+              <div class="info-exp" id="infoExpediente"></div>
+              <p style="color:var(--cinza);font-size:.9rem;margin-bottom:8px" id="profSelecionado">Selecione um profissional</p>
+              <div class="horarios" id="horariosDisp"><div style="color:var(--cinza);font-size:.9rem">👆 Aguardando…</div></div></div>
+          </div>
+          <button class="btn btn-primary" style="margin-top:18px;width:100%;padding:15px" onclick="confirmarAgendamento()">✅ Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AGENDA PROFISSIONAL -->
+<div class="modal-overlay" id="modal-agenda-profissional">
+  <div class="modal">
+    <div class="modal-header verde">
+      <div><h2>🗓️ Agenda do Profissional</h2><p>Semana e consultas</p></div>
+      <button class="fechar" onclick="fecharModal('agenda-profissional')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="prof-agenda-box"><h3>📆 Semana de 22 a 28/12/2026</h3>
+        <div class="semana-grid">
+          <div class="dia-semana livre"><strong>SEG</strong><span>22</span></div>
+          <div class="dia-semana ocupado"><strong>TER</strong><span>23</span></div>
+          <div class="dia-semana livre"><strong>QUA</strong><span>24</span></div>
+          <div class="dia-semana ocupado"><strong>QUI</strong><span>25</span></div>
+          <div class="dia-semana livre"><strong>SEX</strong><span>26</span></div>
+          <div class="dia-semana livre"><strong>SÁB</strong><span>27</span></div>
+          <div class="dia-semana" style="background:#fee2e2;border:2px solid var(--vermelho)"><strong>DOM</strong><span>28</span></div>
+        </div>
+        <h4 style="color:var(--verde);margin:16px 0 10px">📋 Próximas Consultas</h4>
+        <div class="consulta-item"><div><span class="cliente">👤 Eliane Amorzinho</span><br><small style="color:var(--cinza)">🩺 Avaliação • Fisioterapia</small></div>
+          <div style="text-align:right"><span class="hora">🕐 Ter 23/12 - 09:00</span><br><small style="color:var(--verde)">✅ Confirmada</small></div></div>
+        <div class="consulta-item"><div><span class="cliente">👤 João da Silva</span><br><small style="color:var(--cinza)">🔄 Retorno • Geriatria</small></div>
+          <div style="text-align:right"><span class="hora">🕐 Ter 23/12 - 14:00</span><br><small style="color:var(--laranja)">⏳ Pendente</small></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer>
+  <p>© 2026 <strong>MedFicha</strong> • 7 Módulos • Níveis de Acesso • Feito com 💙 no Brasil</p>
+</footer>
+
+<script>
+  // ===== ESTADO =====
+  let papel = sessionStorage.getItem('medficha_papel') || null; // 'atendente' | 'cliente'
+  let agendamentoAtual = { tipo:null, profId:null, horario:null };
+
+  // ===== MOCK =====
+  let fichas=[
+    {id:'ANM-7X9K2',telefone:'(61) 99151-5379',nome:'Eliane Amorzinho',nascimento:'15/03/1958',cpf:'123.456.789-00',queixa:'Dores na lombar.',alergias:'Nenhuma',status:'preenchida',criado_em:'21/12/2026 10:34',salva:false},
+    {id:'ANM-3M8P1',telefone:'(61) 98888-7777',nome:'João da Silva',nascimento:'22/07/1965',cpf:'987.654.321-00',queixa:'Falta de ar.',alergias:'Dipirona',status:'preenchida',criado_em:'21/12/2026 09:12',salva:false},
+    {id:'ANM-5R2T9',telefone:'(61) 97777-6666',nome:'Maria das Graças',nascimento:'08/11/1952',cpf:'456.789.123-00',queixa:'Tonturas.',alergias:'Nenhuma',status:'confirmada',criado_em:'20/12/2026 16:48',salva:true}
+  ];
+  let profissionais = JSON.parse(localStorage.getItem('profissionais')||'null') || [
+    {id:'P1',nome:'Dr. Carlos Silva',telefone:'(61) 99999-0001',dias:['SEG','TER','QUA','QUI','SEX'],expediente:'08:00 às 17:00',intervalo:'12:00 às 13:00',horaIni:'08:00',horaFim:'17:00',intIni:'12:00',intFim:'13:00'},
+    {id:'P2',nome:'Dra. Ana Souza',telefone:'(61) 99999-0002',dias:['SEG','QUA','SEX'],expediente:'09:00 às 18:00',intervalo:'13:00 às 14:00',horaIni:'09:00',horaFim:'18:00',intIni:'13:00',intFim:'14:00'}
+  ];
+  let clientes = JSON.parse(localStorage.getItem('clientes')||'null') || [
+    {id:'C1',nome:'Eliane Amorzinho',telefone:'(61) 99151-5379',nascimento:'15/03/1958',cpf:'123.456.789-00',genero:'Feminino'},
+    {id:'C2',nome:'João da Silva',telefone:'(61) 98888-7777',nascimento:'22/07/1965',cpf:'987.654.321-00',genero:'Masculino'}
+  ];
+  let agendamentos = JSON.parse(localStorage.getItem('agendamentos')||'null') || [
+    {id:'AG1',cliente:'Eliane Amorzinho',telefone:'(61) 99151-5379',tipo:'Avaliação',profissional:'Dr. Carlos Silva',data:'2026-12-23',horario:'09:00',status:'confirmado'},
+    {id:'AG2',cliente:'João da Silva',telefone:'(61) 98888-7777',tipo:'Retorno',profissional:'Dr. Carlos Silva',data:'2026-12-23',horario:'14:00',status:'pendente'}
+  ];
+  const salvar=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+  const pm=h=>{const[a,b]=h.split(':').map(Number);return a*60+b;};
+
+  // ===== LOGIN / NÍVEIS =====
+  function fazerLogin(){
+    const u=document.getElementById('loginUser').value.trim(), s=document.getElementById('loginPass').value;
+    if(u==='admin'&&s==='medficha') papel='atendente';
+    else if(u==='cliente'&&s==='123') papel='cliente';
+    else{ mostrarToast('❌ Usuário ou senha inválidos!','vermelho'); return; }
+    sessionStorage.setItem('medficha_papel',papel);
+    fecharModal('login'); atualizarAcesso();
+    mostrarToast(papel==='atendente'?'🔓 Login Atendente — acesso total!':'👁️ Login Cliente — somente leitura.','azul');
+  }
+  function sair(){
+    papel=null; sessionStorage.removeItem('medficha_papel');
+    atualizarAcesso(); mostrarToast('🔒 Sessão encerrada.','vermelho');
+  }
+  function atualizarAcesso(){
+    const btnNav=document.getElementById('btnLoginNav'), btnSair=document.getElementById('btnSair'), btnMF=document.getElementById('btnMinhaFicha');
+    if(papel==='atendente'){
+      btnNav.style.display='none'; btnSair.style.display='inline-block'; btnMF.style.display='none';
+    } else if(papel==='cliente'){
+      btnNav.style.display='none'; btnSair.style.display='inline-block'; btnMF.style.display='inline-block';
+    } else {
+      btnNav.style.display='inline-block'; btnSair.style.display='none'; btnMF.style.display='none';
+    }
+    document.querySelectorAll('.btn-modulo.desativo[data-modal]').forEach(b=>{
+      const m=b.dataset.modal, s=b.parentElement.querySelector('.status');
+      if(papel==='atendente'){
+        b.classList.remove('desativo'); b.classList.add('ativo');
+        b.textContent='🔓 Abrir Módulo →'; b.onclick=()=>abrirModal(m);
+        if(s){s.innerHTML='✅ LIBERADO';s.className='status publico';}
+      } else {
+        b.classList.add('desativo'); b.classList.remove('ativo');
+        b.textContent='🔐 Acessar após Login'; b.onclick=()=>abrirModal('login');
+        if(s){s.innerHTML='🔒 REQUER LOGIN';s.className='status lock';}
+      }
+    });
+  }
+
+  // ===== MODAIS =====
+  function abrirModal(id){
+    if(['cadastro','clientes','agenda-cliente','agenda-profissional','profissional'].includes(id)){
+      if(papel!=='atendente'){ mostrarToast('🔒 Acesso exclusivo do Atendente (Nível 1).','vermelho'); abrirModal('login'); return; }
+    }
+    document.getElementById('modal-'+id).classList.add('ativo');
+    document.body.style.overflow='hidden';
+    if(id==='cadastro'){renderizarFichas();renderizarAgendamentosAdmin();}
+    if(id==='profissional')renderizarProfissionais();
+    if(id==='clientes')renderizarClientes();
+    if(id==='agenda-cliente')atualizarListaProfAgenda();
+    if(id==='agendar-publico'){atualizarProfSelectAg();renderizarTabelaAgendamentos();}
+  }
+  function fecharModal(id){document.getElementById('modal-'+id).classList.remove('ativo');document.body.style.overflow='';}
+  function trocarAba(modal,aba,btn){
+    const m=document.getElementById('modal-'+modal);
+    m.querySelectorAll('.aba').forEach(a=>a.classList.remove('ativa'));
+    m.querySelectorAll('.conteudo-aba').forEach(c=>c.classList.remove('ativo'));
+    btn.classList.add('ativa');
+    document.getElementById(modal+'-'+aba).classList.add('ativo');
+  }
+  function mascaraTelefone(i){
+    let v=i.value.replace(/\D/g,''); if(v.length>11)v=v.slice(0,11);
+    if(v.length>7)v=v.replace(/^(\d{2})(\d{5})(\d{0,4}).*/,'($1) $2-$3');
+    else if(v.length>2)v=v.replace(/^(\d{2})(\d{0,5}).*/,'($1) $2');
+    else if(v.length>0)v=v.replace(/^(\d{0,2}).*/,'($1');
+    i.value=v;
+  }
+
+  // ===== FICHA PÚBLICA / ATENDENTE =====
+  function gerarFichaPublica(){
+    const tel=document.getElementById('telPublico').value;
+    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
+    const c='ANM-'+Math.random().toString(36).substring(2,7).toUpperCase();
+    document.getElementById('linkPublica').textContent='https://medficha.vercel.app/ficha/'+c;
+    document.getElementById('msgPublica').classList.add('ativo');
+    mostrarToast('✅ Ficha '+c+' gerada!');
+  }
+  function enviarFicha(){
+    const tel=document.getElementById('telefone-cad').value;
+    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
+    const c='ANM-'+Math.random().toString(36).substring(2,7).toUpperCase();
+    document.getElementById('linkFicha-cad').textContent='https://medficha.vercel.app/ficha/'+c;
+    document.getElementById('msgSucesso-cad').classList.add('ativo');
+    mostrarToast('✅ Ficha criada: '+c);
+  }
+  function copiarLink(){navigator.clipboard.writeText(document.getElementById('linkFicha-cad').textContent).then(()=>mostrarToast('📋 Copiado!'));}
+  function renderizarFichas(){
+    const f=document.getElementById('filtro-cad').value;
+    const l=document.getElementById('listaFichas-cad');
+    const fl=f==='todas'?fichas:fichas.filter(x=>x.status===f);
+    l.innerHTML=fl.length===0?'<div class="vazio-msg">📭 Nenhuma ficha.</div>':fl.map(x=>`
+      <div class="ficha-card ${x.salva?'ficha-salva':''}">
+        <div class="ficha-topo"><div class="ficha-info"><h4>👤 ${x.nome}</h4><div class="meta">📱 ${x.telefone} • 🆔 ${x.id} • 🕐 ${x.criado_em}</div></div>
+        <span class="status-tag ${x.status}">${x.status}</span></div>
+        <div class="ficha-dados">
+          <div class="dado-item"><strong>Nascimento</strong><span>${x.nascimento}</span></div>
+          <div class="dado-item"><strong>CPF</strong><span>${x.cpf}</span></div>
+          <div class="dado-item"><strong>Alergias</strong><span>${x.alergias}</span></div></div>
+        <div class="ficha-queixa"><strong>🩺 Queixa</strong><p>${x.queixa}</p></div>
+        <div class="ficha-acoes"><button class="btn-salvar" onclick="salvarFicha('${x.id}')">${x.salva?'✅ Salvo':'💾 Salvar'}</button>
+        <button class="btn-pdf" onclick="mostrarToast('📄 Gerando PDF...')">📄 PDF</button></div>
+      </div>`).join('');
+  }
+  function salvarFicha(id){const f=fichas.find(x=>x.id===id);f.salva=true;f.status='confirmada';renderizarFichas();
+    document.getElementById('badge-cadastro').textContent=fichas.filter(x=>!x.salva).length;mostrarToast('✅ Ficha salva!');}
+
+  // ===== CRUD CLIENTES (NÍVEL 1) =====
+  function novoCliente(){
+    document.getElementById('formCli').classList.add('ativo');
+    document.getElementById('formCliTitulo').textContent='➕ Cadastrar Novo Cliente';
+    ['cliId','cliNome','cliTel','cliCpf'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('cliNasc').value=''; document.getElementById('cliGenero').value='';
+  }
+  function cancelarCli(){document.getElementById('formCli').classList.remove('ativo');}
+  function salvarCliente(){
+    const nome=document.getElementById('cliNome').value.trim(),tel=document.getElementById('cliTel').value.trim(),
+    nasc=document.getElementById('cliNasc').value,cpf=document.getElementById('cliCpf').value.trim(),
+    gen=document.getElementById('cliGenero').value,idE=document.getElementById('cliId').value;
+    if(!nome){alert('⚠️ Informe o nome!');return;}
+    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
+    const r={id:idE||'C'+Date.now(),nome,telefone:tel,nascimento:nasc||'—',cpf:cpf||'—',genero:gen||'—'};
+    if(idE){const ix=clientes.findIndex(c=>c.id===idE);if(ix>=0)clientes[ix]=r;mostrarToast('✏️ Cliente atualizado!','azul');}
+    else{clientes.push(r);mostrarToast('✅ Cliente cadastrado!','azul');}
+    salvar('clientes',clientes); renderizarClientes(); cancelarCli();
+  }
+  function editarCliente(id){
+    const c=clientes.find(x=>x.id===id);if(!c)return;
+    document.getElementById('formCli').classList.add('ativo');
+    document.getElementById('formCliTitulo').textContent='✏️ Editar Cliente';
+    document.getElementById('cliId').value=c.id;document.getElementById('cliNome').value=c.nome;
+    document.getElementById('cliTel').value=c.telefone;document.getElementById('cliCpf').value=c.cpf;
+    document.getElementById('cliGenero').value=c.genero;
+    if(c.nascimento!=='—'){const[a,b,d]=c.nascimento.split('/');document.getElementById('cliNasc').value=d+'-'+b+'-'+a;}
+  }
+  function excluirCliente(id){
+    const c=clientes.find(x=>x.id===id);
+    if(!confirm('🗑️ Excluir o cliente "'+c.nome+'"?'))return;
+    clientes=clientes.filter(x=>x.id!==id);
+    salvar('clientes',clientes); renderizarClientes(); mostrarToast('🗑️ Cliente excluído.','vermelho');
+  }
+  function renderizarClientes(){
+    const tb=document.getElementById('tabelaCli');
+    document.getElementById('contadorCli').textContent=clientes.length;
+    tb.innerHTML=clientes.length===0?'<tr><td colspan="6"><div class="vazio-msg">Nenhum cliente. Clique em ➕ Novo Cliente.</div></td></tr>':
+      clientes.map(c=>`<tr><td class="cel-nome">👤 ${c.nome}</td><td>📱 ${c.telefone}</td><td>🎂 ${c.nascimento}</td>
+        <td>${c.cpf}</td><td>${c.genero}</td>
+        <td><div class="acoes-cel"><button class="btn-editar" onclick="editarCliente('${c.id}')">✏️ Editar</button>
+        <button class="btn-excluir" onclick="excluirCliente('${c.id}')">🗑️</button></div></td></tr>`).join('');
+  }
+
+  // ===== AGENDAMENTO PÚBLICO =====
+  function selecionarTipo(el,tipo){
+    document.querySelectorAll('.tipo-card').forEach(c=>c.classList.remove('selecionado'));
+    el.classList.add('selecionado'); agendamentoAtual.tipo=tipo;
+  }
+  function atualizarProfSelectAg(){
+    const c=document.getElementById('profSelectGrid');
+    c.innerHTML=profissionais.length===0?'<div class="vazio-msg" style="padding:18px">Nenhum profissional.</div>':
+      profissionais.map(p=>{const ini=p.nome.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+        return `<div class="prof-card" onclick="selecionarProfAg(this,'${p.id}')">
+        <div class="avatar">${ini}</div><div class="info"><strong>${p.nome}</strong><span>🕐 ${p.expediente} • 🍽️ ${p.intervalo}</span></div></div>`;}).join('');
+  }
+  function selecionarProfAg(el,id){
+    document.querySelectorAll('.prof-card').forEach(c=>c.classList.remove('selecionado'));
+    el.classList.add('selecionado'); agendamentoAtual.profId=id; atualizarHorariosAg();
+  }
+  function atualizarHorariosAg(){
+    const data=document.getElementById('agData').value;
+    const p=profissionais.find(x=>x.id===agendamentoAtual.profId);
+    const cont=document.getElementById('horariosAg'), info=document.getElementById('infoExpAg');
+    if(!p){cont.innerHTML='<div style="color:var(--cinza);font-size:.9rem">👆 Selecione um profissional…</div>';return;}
+    if(!data){cont.innerHTML='<div style="color:var(--cinza);font-size:.9rem">📅 Selecione a data…</div>';return;}
+    const ds=new Date(data+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'}).toUpperCase().replace('.','');
+    const dias=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
+    const idx=new Date(data+'T12:00:00').getDay();
+    if(!p.dias.includes(dias[idx])){
+      cont.innerHTML='<div style="color:var(--vermelho);font-weight:700">⚠️ '+p.nome+' não atende '+dias[idx]+'.</div>';
+      info.classList.remove('ativo');return;}
+    info.innerHTML='<strong>📌 '+p.nome+'</strong> — '+p.expediente+' | 🍽️ '+p.intervalo; info.classList.add('ativo');
+    const slots=[];
+    for(let t=pm(p.horaIni);t+60<=pm(p.horaFim);t+=60){
+      const h=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+      slots.push({h,bloq:t>=pm(p.intIni)&&t<pm(p.intFim),ocup:agendamentos.some(a=>a.profissional===p.nome&&a.data===data&&a.horario===h&&a.status!=='cancelado')});
+    }
+    cont.innerHTML=slots.map(s=>s.bloq?'<div class="horario intervalo">'+s.h+' 🍽️</div>':
+      s.ocup?'<div class="horario intervalo">'+s.h+' ❌</div>':
+      '<div class="horario" onclick="selecionarHorarioAg(this,\''+s.h+'\')">'+s.h+'</div>').join('');
+  }
+  function selecionarHorarioAg(el,h){
+    document.querySelectorAll('#horariosAg .horario').forEach(x=>x.classList.remove('selecionado'));
+    el.classList.add('selecionado'); agendamentoAtual.horario=h;
+  }
+  function confirmarAgendamentoPublico(){
+    const nome=document.getElementById('agNome').value.trim(),tel=document.getElementById('agTel').value.trim(),data=document.getElementById('agData').value;
+    if(!nome){alert('⚠️ Informe seu nome!');return;}
+    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
+    if(!agendamentoAtual.tipo){alert('⚠️ Selecione o tipo de consulta!');return;}
+    if(!agendamentoAtual.profId){alert('⚠️ Selecione o profissional!');return;}
+    if(!data){alert('⚠️ Selecione a data!');return;}
+    if(!agendamentoAtual.horario){alert('⚠️ Selecione o horário!');return;}
+    const p=profissionais.find(x=>x.id===agendamentoAtual.profId);
+    agendamentos.push({id:'AG'+Date.now(),cliente:nome,telefone:tel,tipo:agendamentoAtual.tipo,profissional:p.nome,data,horario:agendamentoAtual.horario,status:'confirmado'});
+    salvar('agendamentos',agendamentos);
+    const df=new Date(data+'T12:00:00').toLocaleDateString('pt-BR');
+    document.getElementById('resumoAg').innerHTML=`
+      <div class="resumo-linha"><strong>👤 Cliente:</strong><span>${nome}</span></div>
+      <div class="resumo-linha"><strong>🩺 Tipo:</strong><span>${agendamentoAtual.tipo}</span></div>
+      <div class="resumo-linha"><strong>👨‍⚕️ Profissional:</strong><span>${p.nome}</span></div>
+      <div class="resumo-linha"><strong>📅 Data:</strong><span>${df}</span></div>
+      <div class="resumo-linha"><strong>🕐 Horário:</strong><span>${agendamentoAtual.horario}</span></div>`;
+    document.getElementById('msgAgendamento').classList.add('ativo');
+    renderizarTabelaAgendamentos(); renderizarAgendamentosAdmin();
+    mostrarToast('🎉 Agendamento confirmado!','rosa');
+    agendamentoAtual={tipo:null,profId:null,horario:null};
+    document.getElementById('agNome').value='';document.getElementById('agTel').value='';document.getElementById('agData').value='';
+    document.querySelectorAll('.tipo-card,.prof-card').forEach(c=>c.classList.remove('selecionado'));
+    document.getElementById('horariosAg').innerHTML='<div style="color:var(--cinza);font-size:.9rem">👆 Selecione profissional e data…</div>';
+    document.getElementById('infoExpAg').classList.remove('ativo');
+  }
+  function renderizarTabelaAgendamentos(){
+    const tb=document.getElementById('tabelaAgendamentos');
+    document.getElementById('contadorAg').textContent=agendamentos.length;
+    if(agendamentos.length===0){tb.innerHTML='<tr><td colspan="8"><div class="vazio-msg">Nenhum agendamento.</div></td></tr>';return;}
+    tb.innerHTML=agendamentos.map(a=>{
+      const tc=a.tipo==='Avaliação'?'tipo-avaliacao':a.tipo==='Retorno'?'tipo-retorno':'tipo-outros';
+      const ti=a.tipo==='Avaliação'?'🩺':a.tipo==='Retorno'?'🔄':'📋';
+      const df=new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR');
+      return `<tr><td><strong>${a.cliente}</strong></td><td>${a.telefone}</td>
+        <td><span class="tipo-badge ${tc}">${ti} ${a.tipo}</span></td>
+        <td>${a.profissional}</td><td>${df}</td><td><strong>${a.horario}</strong></td>
+        <td><span class="status-ag ${a.status}">${a.status==='confirmado'?'✅ Confirmado':'⏳ Pendente'}</span></td>
+        <td><button class="btn-cancelar-ag" onclick="cancelarAgendamento('${a.id}')">🗑️ Cancelar</button></td></tr>`;}).join('');
+  }
+  function cancelarAgendamento(id){
+    if(!confirm('🗑️ Cancelar este agendamento?'))return;
+    agendamentos=agendamentos.filter(a=>a.id!==id);
+    salvar('agendamentos',agendamentos);
+    renderizarTabelaAgendamentos(); renderizarAgendamentosAdmin(); mostrarToast('🗑️ Cancelado.','vermelho');
+  }
+  function renderizarAgendamentosAdmin(){
+    const tb=document.getElementById('tabelaAgendamentosAdmin');
+    const b=document.getElementById('badge-ag'); if(b)b.textContent=agendamentos.length;
+    if(!tb)return;
+    tb.innerHTML=agendamentos.length===0?'<tr><td colspan="6"><div class="vazio-msg">Nenhum agendamento.</div></td></tr>':
+      agendamentos.map(a=>{
+        const tc=a.tipo==='Avaliação'?'tipo-avaliacao':a.tipo==='Retorno'?'tipo-retorno':'tipo-outros';
+        const ti=a.tipo==='Avaliação'?'🩺':a.tipo==='Retorno'?'🔄':'📋';
+        const df=new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR');
+        return `<tr><td><strong>${a.cliente}</strong><br><small style="color:var(--cinza)">${a.telefone}</small></td>
+          <td><span class="tipo-badge ${tc}">${ti} ${a.tipo}</span></td>
+          <td>${a.profissional}</td><td>${df}</td><td><strong>${a.horario}</strong></td>
+          <td><span class="status-ag ${a.status}">${a.status}</span></td></tr>`;}).join('');
+  }
+
+  // ===== CRUD PROFISSIONAL =====
+  function novoProfissional(){
+    document.getElementById('formProf').classList.add('ativo');
+    document.getElementById('formProfTitulo').textContent='➕ Cadastrar Novo Profissional';
+    ['profId','profNome','profTel'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('profHoraIni').value='08:00';document.getElementById('profHoraFim').value='17:00';
+    document.getElementById('profIntIni').value='12:00';document.getElementById('profIntFim').value='13:00';
+    document.querySelectorAll('#diasCheck input').forEach(c=>c.checked=false);
+  }
+  function cancelarForm(){document.getElementById('formProf').classList.remove('ativo');}
+  function salvarProfissional(){
+    const nome=document.getElementById('profNome').value.trim(),tel=document.getElementById('profTel').value.trim(),
+    ini=document.getElementById('profHoraIni').value,fim=document.getElementById('profHoraFim').value,
+    iI=document.getElementById('profIntIni').value,iF=document.getElementById('profIntFim').value,
+    dias=[...document.querySelectorAll('#diasCheck input:checked')].map(c=>c.value),idE=document.getElementById('profId').value;
+    if(!nome){alert('⚠️ Informe o nome!');return;}
+    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
+    if(!dias.length){alert('⚠️ Selecione ao menos um dia!');return;}
+    if(fim<=ini){alert('⚠️ Horário final deve ser maior que o inicial!');return;}
+    if(!iI||!iF||iF<=iI){alert('⚠️ Intervalo inválido!');return;}
+    if(pm(iI)<pm(ini)||pm(iF)>pm(fim)){alert('⚠️ O intervalo deve estar DENTRO do expediente!');return;}
+    const r={id:idE||'P'+Date.now(),nome,telefone:tel,dias,expediente:ini+' às '+fim,intervalo:iI+' às '+iF,horaIni:ini,horaFim:fim,intIni:iI,intFim:iF};
+    if(idE){const ix=profissionais.findIndex(p=>p.id===idE);if(ix>=0)profissionais[ix]=r;mostrarToast('✏️ Atualizado!','roxo');}
+    else{profissionais.push(r);mostrarToast('✅ Cadastrado!','roxo');}
+    salvar('profissionais',profissionais); renderizarProfissionais(); cancelarForm();
+  }
+  function editarProfissional(id){
+    const p=profissionais.find(x=>x.id===id);if(!p)return;
+    document.getElementById('formProf').classList.add('ativo');
+    document.getElementById('formProfTitulo').textContent='✏️ Editar Profissional';
+    document.getElementById('profId').value=p.id;document.getElementById('profNome').value=p.nome;
+    document.getElementById('profTel').value=p.telefone;document.getElementById('profHoraIni').value=p.horaIni;
+    document.getElementById('profHoraFim').value=p.horaFim;document.getElementById('profIntIni').value=p.intIni;
+    document.getElementById('profIntFim').value=p.intFim;
+    document.querySelectorAll('#diasCheck input').forEach(c=>c.checked=p.dias.includes(c.value));
+  }
+  function excluirProfissional(id){
+    const p=profissionais.find(x=>x.id===id);
+    if(!confirm('🗑️ Excluir "'+p.nome+'"?'))return;
+    profissionais=profissionais.filter(x=>x.id!==id);
+    salvar('profissionais',profissionais); renderizarProfissionais(); mostrarToast('🗑️ Excluído.','vermelho');
+  }
+  function renderizarProfissionais(){
+    const tb=document.getElementById('tabelaProf');
+    document.getElementById('contadorProf').textContent=profissionais.length;
+    tb.innerHTML=profissionais.length===0?'<tr><td colspan="6"><div class="vazio-msg">Nenhum profissional. Clique em ➕ Novo Profissional.</div></td></tr>':
+      profissionais.map(p=>`<tr><td class="cel-nome">👤 ${p.nome}</td><td>📱 ${p.telefone}</td>
+        <td>${p.dias.map(d=>'<span class="mini-dia">'+d+'</span>').join('')}</td><td>🕐 ${p.expediente}</td>
+        <td class="cel-intervalo">🍽️ ${p.intervalo}</td>
+        <td><div class="acoes-cel"><button class="btn-editar" onclick="editarProfissional('${p.id}')">✏️ Editar</button>
+        <button class="btn-excluir" onclick="excluirProfissional('${p.id}')">🗑️</button></div></td></tr>`).join('');
+  }
+
+  // ===== AGENDA CLIENTE (logado) =====
+  function atualizarListaProfAgenda(){
+    const c=document.getElementById('listaProfAgenda');if(!c)return;
+    c.innerHTML=profissionais.length===0?'<div class="vazio-msg" style="padding:18px">Nenhum profissional.</div>':
+      profissionais.map(p=>{const ini=p.nome.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+        return `<div class="profissional-item" onclick="selecionarProf(this,'${p.id}')">
+        <div class="avatar">${ini}</div><div class="info"><strong>${p.nome}</strong><span>🕐 ${p.expediente} • 🍽️ ${p.intervalo}</span></div></div>`;}).join('');
+  }
+  function selecionarProf(el,id){
+    document.querySelectorAll('.profissional-item').forEach(p=>p.style.borderColor='transparent');
+    el.style.borderColor='var(--azul)';
+    const p=profissionais.find(x=>x.id===id);if(!p)return;
+    document.getElementById('profSelecionado').innerHTML='✅ <strong>'+p.nome+'</strong>';
+    const info=document.getElementById('infoExpediente');
+    info.innerHTML='<strong>📌 Expediente:</strong> '+p.expediente+' | <strong style="color:var(--vermelho)">🍽️ Intervalo:</strong> '+p.intervalo;
+    info.classList.add('ativo');
+    const slots=[];for(let t=pm(p.horaIni);t+60<=pm(p.horaFim);t+=60){
+      const h=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+      slots.push({h,bloq:t>=pm(p.intIni)&&t<pm(p.intFim)});}
+    document.getElementById('horariosDisp').innerHTML=slots.map(s=>
+      s.bloq?'<div class="horario intervalo">'+s.h+' 🍽️</div>':'<div class="horario" onclick="selecionarHorario(this)">'+s.h+'</div>').join('');
+  }
+  function selecionarHorario(el){document.querySelectorAll('.horario').forEach(h=>h.classList.remove('selecionado'));el.classList.add('selecionado');}
+  function confirmarAgendamento(){
+    const h=document.querySelector('#horariosDisp .horario.selecionado');
+    if(!document.getElementById('profSelecionado').textContent.includes('✅')||!h){alert('⚠️ Selecione profissional e horário!');return;}
+    mostrarToast('✅ Consulta agendada para '+h.textContent+'!');setTimeout(()=>fecharModal('agenda-cliente'),1400);
+  }
+
+  function mostrarToast(msg,tipo){const t=document.getElementById('toast');t.textContent=msg;t.className='toast ativo'+(tipo?' '+tipo:'');setTimeout(()=>t.classList.remove('ativo'),3000);}
+  const obs=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('visivel');}),{threshold:.1});
+  document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+  document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m){m.classList.remove('ativo');document.body.style.overflow='';}}));
+
+  atualizarAcesso(); renderizarProfissionais();
+</script>
+</body>
+</html>
