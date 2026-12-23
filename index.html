@@ -524,6 +524,7 @@
     </div>
     <div class="modal-body">
       <form id="publicClientRegistrationForm" style="display:none" onsubmit="salvarCadastroPublico(event)">
+        <div id="publicClientEntryFields">
         <p class="hint">A ficha será associada à clínica selecionada. Use apenas seus próprios dados.</p>
         <div class="form-campo" id="publicClinicChoiceWrap">
           <label for="publicClinicChoice">Clínica destinatária</label>
@@ -559,8 +560,17 @@
           <input id="publicWebsite" type="text" tabindex="-1" autocomplete="off">
         </div>
         <div class="form-acoes">
-          <button type="submit" class="btn-salvar-prof">💾 Salvar ficha</button>
+          <button type="submit" class="btn-salvar-prof">👁️ Revisar ficha</button>
           <button type="button" class="btn-cancelar" onclick="fecharModal('ficha-publica')">Voltar</button>
+        </div>
+        </div>
+        <div id="publicClientReview" style="display:none">
+          <p class="hint">Confira os dados antes de salvar.</p>
+          <pre id="publicClientReviewSummary" style="white-space:pre-wrap;font:inherit;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px"></pre>
+          <div class="form-acoes">
+            <button type="button" class="btn-cancelar" onclick="editarCadastroPublico()">Editar dados</button>
+            <button type="submit" class="btn-salvar-prof">✅ Confirmar e salvar ficha</button>
+          </div>
         </div>
         <p id="publicRegistrationError" class="hint" role="alert"></p>
       </form>
