@@ -1,7 +1,7 @@
 from datetime import time
 from uuid import UUID
 
-from app.models import Anamnesis, ClinicMembership, Client, Professional, QuestionnaireVersion, WorkDay
+from app.models import Anamnesis, Client, ClinicMembership, Professional, QuestionnaireVersion, WorkDay
 from app.questionnaire import QUESTIONNAIRE_V1
 from tests.helpers import create_member
 
