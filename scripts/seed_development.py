@@ -34,6 +34,8 @@ def ensure_synthetic_records(
         clinic = Clinic(name=clinic_name)
         db.add(clinic)
         db.flush()
+    clinic.is_active = True
+    clinic.public_booking_enabled = True
 
     admin = db.scalar(select(User).where(User.email == normalized_email))
     if admin is None:

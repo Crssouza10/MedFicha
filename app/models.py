@@ -51,6 +51,7 @@ class Clinic(Base):
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     timezone_name: Mapped[str] = mapped_column(String(64), nullable=False, default="America/Sao_Paulo")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    public_booking_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
@@ -259,6 +260,31 @@ class PublicIntakeToken(Base):
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class PublicBookingToken(Base):
+    __tablename__ = "public_booking_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_public_booking_tokens_token_hash"),
+        Index("ix_public_booking_tokens_clinic_expiry", "clinic_id", "expires_at"),
+        ForeignKeyConstraint(
+            ["clinic_id", "client_id"],
+            ["clients.clinic_id", "clients.id"],
+            name="fk_public_booking_tokens_clinic_client",
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("clinics.id", ondelete="CASCADE"), nullable=False
+    )
+    client_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

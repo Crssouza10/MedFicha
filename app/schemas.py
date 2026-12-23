@@ -186,6 +186,76 @@ class ProfessionalResponse(BaseModel):
     work_days: list[WorkDayResponse]
 
 
+class PublicClinicSummary(BaseModel):
+    id: uuid.UUID
+    name: str
+    timezone_name: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PublicProfessionalSummary(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    work_days: list[WorkDayResponse] = Field(default_factory=list)
+
+
+class PublicClientRegistrationPayload(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    phone: str = Field(min_length=8, max_length=32)
+    birth_date: date | None = None
+    cpf: str | None = Field(default=None, max_length=14)
+    gender: str | None = Field(default=None, max_length=40)
+    website: str = Field(default="", max_length=200)
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_public_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Nome completo é obrigatório.")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_public_phone(cls, value: str) -> str:
+        value = value.strip()
+        digits = re.sub(r"\D", "", value)
+        if not 8 <= len(digits) <= 15:
+            raise ValueError("Informe um telefone válido.")
+        return value
+
+    @field_validator("cpf", "gender")
+    @classmethod
+    def normalize_public_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+
+class PublicBookingFlowResponse(BaseModel):
+    token: str
+    expires_at: datetime
+
+
+class PublicAvailabilityResponse(BaseModel):
+    clinic_id: uuid.UUID
+    professional_id: uuid.UUID
+    appointment_date: date
+    timezone_name: str
+    duration_minutes: int
+    slots: list[time]
+
+
+class PublicAppointmentPayload(BaseModel):
+    professional_id: uuid.UUID
+    appointment_date: date
+    start_time: time
+    duration_minutes: int = Field(default=60, ge=60, le=60)
+    website: str = Field(default="", max_length=200)
+
+
 class AppointmentPayload(BaseModel):
     client_id: uuid.UUID
     professional_id: uuid.UUID

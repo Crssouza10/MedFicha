@@ -16,6 +16,16 @@ def test_frontend_uses_api_without_demo_records_or_browser_persistence():
     assert "/appointments" in script
     assert "/api/v1/public/intake/answers" in script
     assert "Authorization" in script
+    assert 'id="publicClientRegistrationForm"' in html
+    assert 'id="publicClientReviewSummary"' in html
+    assert 'id="publicBookingWebsite"' in html
+    assert "client-registration" in script
+    assert "public/clinics/" in script
+    assert script.count("function chooseSlot(") == 1
+    assert "function editPublicClientReview(" in script
+    assert "publicRegistrationReview" in script
+    assert '"Booking "+bookingToken' in script
+    assert 'if(id==="agendar-publico"&&!publicBookingToken)' in script
     assert 'if(id==="cadastro"){loadData().catch' in script
     assert "localStorage" not in combined
     assert "sessionStorage" not in combined

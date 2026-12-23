@@ -30,3 +30,11 @@ Todos os dados de negócio pertencem a uma clínica e usam clinic_id. A associa�
 ## Decisões de escopo pendentes
 
 - Um mesmo profissional pode atuar por mais de uma clínica. O modelo garante que o registro de profissional vinculado a uma conta pertença a uma membership da mesma clínica. A restrição inicial de agenda impede sobreposição por registro de profissional dentro da clínica. Caso uma pessoa possa ter registros em clínicas diferentes, decidir se horários sobrepostos entre clínicas devem ser proibidos e introduzir uma identidade de agenda global antes de oferecer esse cenário.
+
+
+## Adições da OS-MED-HEF-004
+
+- `clinics.public_booking_enabled` é falso por padrão e permite ativação explícita por clínica.
+- `public_booking_tokens` guarda clínica, cliente, hash do token, expiração, revogação, consumo e criação. Não armazena o token em claro.
+- FK composta `(clinic_id, client_id)` garante que o token só vincule um cliente da própria clínica. A chave do token é única e há índice por clínica e expiração.
+- O registro público cria cliente novo e token individual. A API não oferece busca pública de clientes existentes. A criação de agendamento reutiliza a integridade e as exclusões da tabela `appointments`.

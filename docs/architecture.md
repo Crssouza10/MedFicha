@@ -57,9 +57,16 @@ Clientes e profissionais usam rotas CRUD por clínica. A edição do profissiona
 
 O formulário de anamnese é criado a partir do esquema imutável associado ao token. As respostas são enviadas somente após validação da API. O token fica no fragmento da URL e é retirado do histórico após leitura. O conteúdo clínico detalhado exige papel owner ou admin. A lista operacional visível para atendentes contém status, versão e nome, sem respostas.
 
-Os contratos completos e os papéis por rota estão em [api-contracts.md](api-contracts.md). A interface não ativa comunicação por WhatsApp, voz, Vercel ou Railway neste ciclo.
+Os contratos completos e os papéis por rota estão em [api-contracts.md](api-contracts.md). Voz e WhatsApp permanecem desativados. O frontend estático e a API usam os recursos existentes de Vercel e Railway em Desenvolvimento, conforme autorização específica da OS-MED-HEF-004.
 
 
 ## Transporte e armazenamento
 
 Rede privada e segredo fora do Git não comprovam criptografia do transporte. Antes de dados pessoais, verificar e exigir TLS entre API e PostgreSQL, além de confirmar criptografia do volume e dos backups, gestão de chaves, escopo de acesso e evidências do provedor. Não presumir que a configuração atual atende esses requisitos sem validação.
+
+
+## Fluxo público da OS-MED-HEF-004
+
+O módulo público exige clínica explicitamente habilitada. A pessoa preenche a ficha cadastral, revisa os dados e confirma o salvamento. A API cria o cliente, retorna um token opaco com 30 minutos de validade e guarda apenas o hash. O token permanece em memória no navegador, vincula a pessoa à clínica e autoriza consulta de disponibilidade e um agendamento confirmado. A criação valida novamente expediente, intervalo e conflitos. A ficha de anamnese continua no fluxo próprio de link individual.
+
+O throttling atual é em memória por processo e o honeypot reduz automação simples. A limitação não coordena réplicas e pode agregar usuários se o proxy ocultar seus IPs. Antes de produção, adicionar proteção distribuída ou de borda, avaliar CAPTCHA acessível e revisar retenção, aviso ao titular e tratamento de dados pessoais. Não usar dados reais neste ambiente.

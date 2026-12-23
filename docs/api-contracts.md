@@ -1,6 +1,6 @@
 # Contratos de integração do frontend
 
-**Escopo** MEDFICHA em desenvolvimento. As rotas não estão implantadas nem conectadas ao Railway.
+**Escopo** MEDFICHA em desenvolvimento. O fluxo público de ficha cadastral e agendamento está no candidato da OS-MED-HEF-004 e aguarda validação automatizada e implantação no ambiente Desenvolvimento.
 
 ## Autenticação e clínica ativa
 
@@ -60,4 +60,19 @@ O token fica no fragmento da URL, é removido do histórico visível assim que c
 - `422` apresenta validação de campo, expediente ou ficha.
 - Erros de rede permanecem visíveis na interface e não são gravados no navegador.
 
-Os contratos ainda exigem revisão Maximus e testes no CI antes de qualquer deployment. O formulário não é autorização para coletar dados reais.
+O formulário e as rotas públicas destinam-se somente a dados sintéticos durante este ciclo. A ficha cadastral é registrada após uma etapa de revisão. O salvamento emite um token aleatório válido por 30 minutos, armazena apenas seu hash e o usa para consultar horários e realizar um único agendamento. A API não oferece busca ou leitura pública de cadastros existentes.
+
+
+## Ficha cadastral e agendamento públicos — OS-MED-HEF-004
+
+| Método e rota | Finalidade | Acesso |
+|---|---|---|
+| `GET /api/v1/public/clinics` | Lista clínicas ativas que habilitaram o fluxo público | Público, limitado |
+| `GET /api/v1/public/clinics/{clinic_id}/professionals` | Lista nome, expediente e intervalos de profissionais ativos | Público, clínica habilitada |
+| `POST /api/v1/public/clinics/{clinic_id}/client-registration` | Registra um novo cliente após revisão do formulário e emite token de fluxo temporário | Público, clínica habilitada, limite de tentativas |
+| `GET /api/v1/public/clinics/{clinic_id}/availability` | Lista horários livres calculados no servidor | `Authorization: Booking <token>` |
+| `POST /api/v1/public/clinics/{clinic_id}/appointments` | Confirma um agendamento para o cliente vinculado ao token | `Authorization: Booking <token>`, token consumido uma vez |
+
+A clínica é identificada por ID e precisa ter `public_booking_enabled=true`. O token fica associado conjuntamente à clínica e ao cliente por chave estrangeira composta. O cliente é derivado no servidor pelo token e não pode ser escolhido pelo navegador. Os horários consideram expediente, intervalo, fuso da clínica, cliente e compromissos pendentes ou confirmados. A API repete a validação no salvamento e as exclusões GiST no PostgreSQL protegem contra concorrência.
+
+A proteção contra abuso nesta versão usa limites por IP/chave de telefone em memória do processo, campos honeypot e token de uso único. Ela não é distribuída entre réplicas e CORS não é autenticação. Exigir limitação distribuída ou controle de borda antes de uso público em produção.
