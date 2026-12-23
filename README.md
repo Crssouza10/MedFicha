@@ -1,69 +1,61 @@
 # MEDFICHA
 
-Fundação de desenvolvimento para o sistema de ficha de anamnese e gestão de clínica. Este projeto é independente do Cuidaidoso.
+Aplicação de ficha cadastral e anamnese, agenda e gestão de clínica. Projeto independente do Cuidaidoso.
 
-## Estado do repositório
+## Estado em Desenvolvimento
 
-O index.html preserva o protótipo visual original, sem registros de pacientes e sem credenciais demonstrativas. A tela deixa claro que não está conectada à API. Não inserir dados pessoais ou de saúde nesse protótipo.
+A branch `development` contém os fluxos integrados da OS-MED-HEF-004 e está implantada no ambiente Railway Desenvolvimento. A interface usa o projeto Vercel existente em Preview protegido. Usar somente dados sintéticos. Produção não faz parte deste ambiente.
 
-O backend inicial usa FastAPI, SQLAlchemy 2, Alembic e PostgreSQL. A primeira migration foi preparada como candidato revisável. Ela não foi aplicada no Railway. Não há deployment da API nem integrações externas neste commit.
+A interface original foi preservada. O Módulo Avaliação permite abrir a ficha cadastral sem autenticação da aplicação, revisar e salvar os dados e seguir ao agendamento público. O fluxo público exige clínica habilitada, usa um token temporário de uso único e calcula horários pela API. As funcionalidades administrativas continuam protegidas por autenticação e autorização por clínica e papel.
 
 ## Arquitetura
 
-- Frontend estático existente em index.html
-- API FastAPI em app/
-- PostgreSQL 18 em Railway, somente no ambiente Desenvolvimento
-- SQLAlchemy 2 e migration Alembic versionada
-- Sessões opacas revogáveis com tokens de sessão não persistidos em texto
-- Papéis por vínculo usuário-clínica e consultas escopadas por clínica
-- Questionário versão 1 documentado em app/questionnaire.py e docs/questionnaire-v1.md
-- Token de link de ficha gerado criptograficamente, persistido somente como hash, com expiração, revogação e uso único
-- Restrição de exclusão PostgreSQL para evitar sobreposição de horários ativos
+- Frontend estático em `index.html` e `frontend.js`
+- API FastAPI em `app/`
+- PostgreSQL 18 existente em Railway, somente no ambiente Desenvolvimento
+- SQLAlchemy 2 e migrations Alembic
+- Sessões opacas revogáveis, armazenadas apenas como hash
+- Tokens públicos de ficha e agendamento armazenados apenas como hash
+- Vínculos de usuários, papéis e referências de dados escopados por clínica
+- Questionário versionado em `app/questionnaire.py` e `docs/questionnaire-v1.md`
+- Constraints PostgreSQL para evitar sobreposição de agendamentos ativos
 
-## Executar localmente
+A migration `20261223_0003` adiciona a ativação explícita de agenda pública por clínica e os tokens temporários associados a cliente e clínica. Ela foi executada no deployment de Desenvolvimento. As migrations e testes automatizados também são validados em PostgreSQL descartável no CI.
 
-Requer Python 3.12 ou superior e um PostgreSQL descartável para testes de integração.
+## Rotas públicas de ficha cadastral e agendamento
 
-1. Criar e ativar ambiente virtual.
-2. Instalar dependências do projeto e o extra test.
-3. Copiar .env.example para .env e preencher somente a URL do banco de desenvolvimento descartável.
-4. Aplicar a migration somente ao banco local descartável para testes.
-5. Iniciar app.main:app com Uvicorn.
+- `GET /api/v1/public/clinics` lista somente clínicas habilitadas
+- `GET /api/v1/public/clinics/{clinic_id}/professionals` lista nomes e expediente sem dados de contato
+- `POST /api/v1/public/clinics/{clinic_id}/client-registration` cria cadastro após revisão e emite token válido por 30 minutos
+- `GET /api/v1/public/clinics/{clinic_id}/availability` lista horários livres com `Authorization: Booking <token>`
+- `POST /api/v1/public/clinics/{clinic_id}/appointments` confirma um agendamento vinculado ao token
 
-Não aponte a migration para o Railway durante esta etapa. Nenhuma migration foi aplicada ao banco compartilhado de Desenvolvimento.
+Os fluxos públicos não expõem busca ou leitura de cadastros existentes. Os demais contratos constam em [docs/api-contracts.md](docs/api-contracts.md).
 
-Para criar uma clínica e seu primeiro proprietário, depois que a migration for aprovada e aplicada a uma base autorizada, execute scripts/create_clinic_admin.py com o nome da clínica, e-mail e nome completo. A senha é solicitada interativamente e não existe credencial padrão. O questionário é criado como não publicado até a revisão do aviso de privacidade.
+## Desenvolvimento local
 
-## Rotas iniciais
+Requer Python 3.12 ou superior e PostgreSQL descartável para testes.
 
-- GET /health verifica o processo sem consultar o banco.
-- GET /ready valida a conexão ao banco.
-- POST /api/v1/auth/login inicia uma sessão.
-- POST /api/v1/auth/logout revoga a sessão.
-- GET /api/v1/auth/me retorna a identidade da sessão.
-- GET /api/v1/clinics/{clinic_id}/clients exige papel autorizado e escopo de clínica.
-- POST /api/v1/clinics/{clinic_id}/intake-links cria link com validade.
-- POST /api/v1/clinics/{clinic_id}/intake-links/{token_id}/revoke revoga link.
-- GET /api/v1/public/intake lê uma ficha usando Authorization: Intake <token>.
-- PUT /api/v1/public/intake/answers salva respostas validadas.
-- POST /api/v1/public/intake/confirm confirma e consome o link.
+1. Criar e ativar um ambiente virtual.
+2. Instalar o projeto com o extra `test`.
+3. Copiar `.env.example` para `.env` e apontar para a base descartável local.
+4. Aplicar as migrations somente à base descartável.
+5. Iniciar `app.main:app` com Uvicorn.
 
-Os tokens de ficha são enviados pelo header Authorization, não como segmento de URL. O frontend mantém o token individual em memória após removê-lo do fragmento da URL. O token bearer de sessão também fica apenas em memória.
+Não use a base Railway compartilhada em testes locais. Para criar uma clínica e seu primeiro administrador em uma base local autorizada, execute `scripts/create_clinic_admin.py`. A senha é solicitada interativamente.
 
-## Frontend
+## Saúde e verificação
 
-O arquivo `index.html` preserva o protótipo visual e carrega `frontend.js`. Configure `window.MEDFICHA_API_BASE` antes do script quando a API usar outra origem. Sem configuração, a página usa a própria origem, ou `http://127.0.0.1:8000` ao ser aberta como arquivo local. Para origem diferente, a API deve permitir a origem em `CORS_ORIGINS`. Consulte [`docs/api-contracts.md`](docs/api-contracts.md).
+- `GET /health` confirma que o processo responde.
+- `GET /ready` verifica a conexão com o banco.
+- CI #51 no SHA `9d50446f3fbed24176ac1ec33a08904f283fff2d` aprovou sintaxe JavaScript, Ruff, 35 testes e migration upgrade, downgrade e novo upgrade em PostgreSQL descartável.
 
-A interface integra login, seleção de clínica, cadastros, expediente, agendamentos e ficha versionada. O formulário anônimo somente funciona com um link individual válido. Nenhum envio por WhatsApp foi ativado.
+## Segurança e privacidade
 
-## Verificação
+O controle de abuso dos fluxos públicos combina limites em memória por processo, honeypot e token de uso único. O limite não é distribuído entre réplicas e CORS não é autenticação. Antes de uso público em produção, adicionar controle distribuído ou de borda e concluir os requisitos de privacidade, retenção, aviso ao titular, auditoria de leituras e proteção de autenticação. Não usar dados reais neste ambiente.
 
-O CI executa Ruff, verificação de sintaxe do JavaScript, pytest e migrations em um PostgreSQL efêmero. As migrations são destinadas à revisão do candidato. Elas não alteram produção nem o Postgres do Railway.
-
-## Proteção de dados
-
-Use somente fixtures inequivocamente sintéticas em desenvolvimento. O escopo inclui respostas clínicas e dados pessoais sensíveis. Antes de dados reais, concluir revisão jurídica e de privacidade, retenção, aviso ao titular, backups, controle de acesso, rate limiting de autenticação e auditoria de leituras/exportações. Não configure WhatsApp, STT/TTS ou Vercel neste ciclo.
+Voz, WhatsApp e provedores externos não foram ativados. O envio de links por WhatsApp exige ordem e revisão próprias.
 
 ## Licença
 
-A licença do projeto precisa ser confirmada pelo proprietário. Não há arquivo de licença neste candidato.
+A licença precisa ser confirmada pelo proprietário. Ainda não há arquivo de licença.
