@@ -29,3 +29,12 @@ Em PostgreSQL a migration habilita btree_gist e adiciona uma exclusion constrain
 **Estado** Proposta para revisão. Não aplicada ao Railway.
 
 A revisão adiciona a coluna opcional `clients.gender` e `clients.is_active`, inicializada como verdadeira. Inativar preserva vínculos de agenda e ficha. O downgrade remove as duas colunas e descarta valores de gênero registrados após a migration. Upgrade, downgrade e novo upgrade devem ser validados somente no Postgres efêmero do CI.
+
+
+## Migration aditiva do agendamento público
+
+**Revisão** `20261223_0003`, dependente da `20261222_0002`.  
+**Arquivo** `alembic/versions/20261223_0003_public_booking.py`.  
+**Estado neste candidato** Proposta para ambiente Desenvolvimento, ainda sujeita à execução e validação do deployment da OS-MED-HEF-004.
+
+A migration adiciona `clinics.public_booking_enabled` com valor inicial falso e cria `public_booking_tokens`, com FK composta de clínica e cliente, unicidade do hash e índice de expiração. O downgrade remove os tokens e a coluna de ativação. Executar e validar somente no PostgreSQL existente de Desenvolvimento, sem criar banco adicional.
