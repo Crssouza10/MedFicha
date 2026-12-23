@@ -9,6 +9,12 @@ from app.security import hash_token
 from tests.helpers import create_member
 
 
+def next_monday():
+    today = datetime.now(timezone.utc).date()
+    days_ahead = (0 - today.weekday()) % 7 or 7
+    return today + timedelta(days=days_ahead)
+
+
 def prepare_public_clinic(db_session, email="public-owner@example.test"):
     clinic, owner = create_member(db_session, email=email)
     clinic.public_booking_enabled = True
@@ -89,6 +95,7 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
     other_clinic, _, other_professional = prepare_public_clinic(
         db_session, email="other-booking-owner@example.test"
     )
+    appointment_day = next_monday()
     token = register_client(
         api_client,
         clinic.id,
@@ -107,7 +114,7 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
         f"/api/v1/public/clinics/{other_clinic.id}/availability",
         params={
             "professional_id": str(other_professional.id),
-            "appointment_date": "2030-01-07",
+            "appointment_date": appointment_day.isoformat(),
         },
         headers=headers,
     )
@@ -117,7 +124,7 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
         f"/api/v1/public/clinics/{clinic.id}/availability",
         params={
             "professional_id": str(professional.id),
-            "appointment_date": "2030-01-07",
+            "appointment_date": appointment_day.isoformat(),
         },
         headers=headers,
     )
@@ -131,7 +138,7 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
         headers=headers,
         json={
             "professional_id": str(professional.id),
-            "appointment_date": "2030-01-07",
+            "appointment_date": appointment_day.isoformat(),
             "start_time": "09:00",
             "duration_minutes": 30,
         },
@@ -143,7 +150,7 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
         headers=headers,
         json={
             "professional_id": str(professional.id),
-            "appointment_date": "2030-01-07",
+            "appointment_date": appointment_day.isoformat(),
             "start_time": "09:00",
         },
     )
@@ -160,7 +167,7 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
         headers=headers,
         json={
             "professional_id": str(professional.id),
-            "appointment_date": "2030-01-07",
+            "appointment_date": appointment_day.isoformat(),
             "start_time": "09:00",
         },
     )
@@ -177,7 +184,7 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
         headers={"Authorization": f"Booking {second_token}"},
         json={
             "professional_id": str(professional.id),
-            "appointment_date": "2030-01-07",
+            "appointment_date": appointment_day.isoformat(),
             "start_time": "09:00",
         },
     )
