@@ -4,7 +4,8 @@ from uuid import UUID
 import pytest
 from fastapi import HTTPException
 
-from app.models import Appointment, Client, Professional, PublicBookingToken, WorkDay
+from app.models import Anamnesis, Appointment, Client, Professional, PublicBookingToken, QuestionnaireVersion, WorkDay
+from app.questionnaire import QUESTIONNAIRE_V1
 from app.public_rate_limit import PublicRateLimiter
 from app.security import hash_token
 from tests.helpers import create_member
@@ -28,6 +29,15 @@ def prepare_public_clinic(db_session, email="public-owner@example.test"):
         is_active=True,
     )
     db_session.add(professional)
+    db_session.add(
+        QuestionnaireVersion(
+            clinic_id=clinic.id,
+            version=1,
+            title=QUESTIONNAIRE_V1["title"],
+            schema_json=QUESTIONNAIRE_V1,
+            is_published=True,
+        )
+    )
     db_session.flush()
     db_session.add(
         WorkDay(
@@ -44,15 +54,17 @@ def prepare_public_clinic(db_session, email="public-owner@example.test"):
     return clinic, owner, professional
 
 
-def register_client(api_client, clinic_id, *, name, phone):
+def register_client(api_client, clinic_id, *, name, phone, cpf=None):
+    answers = {
+        "nome": name,
+        "telefone": phone,
+        "data_nascimento": "1990-01-01",
+    }
+    if cpf:
+        answers["cpf"] = cpf
     response = api_client.post(
         f"/api/v1/public/clinics/{clinic_id}/client-registration",
-        json={
-            "full_name": name,
-            "phone": phone,
-            "birth_date": "1990-01-01",
-            "gender": "Não informado",
-        },
+        json={"answers": answers},
     )
     assert response.status_code == 201
     assert set(response.json()) == {"token", "expires_at"}
@@ -74,6 +86,19 @@ def test_public_clinic_listing_is_opt_in_and_professionals_expose_minimum(
     clinics = api_client.get("/api/v1/public/clinics")
     assert clinics.status_code == 200
     assert [item["id"] for item in clinics.json()] == [str(public_clinic.id)]
+
+    questionnaire = api_client.get(
+        f"/api/v1/public/clinics/{public_clinic.id}/questionnaire"
+    )
+    assert questionnaire.status_code == 200
+    assert questionnaire.json()["questionnaire_version"] == 1
+    assert len(
+        [
+            question
+            for section in questionnaire.json()["schema"]["sections"]
+            for question in section["questions"]
+        ]
+    ) == 50
 
     professionals = api_client.get(
         f"/api/v1/public/clinics/{public_clinic.id}/professionals"
@@ -106,6 +131,10 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
     client = db_session.query(Client).filter_by(
         clinic_id=clinic.id, full_name="Cliente Público Sintético A"
     ).one()
+    anamnesis = db_session.query(Anamnesis).filter_by(client_id=client.id).one()
+    assert anamnesis.status == "confirmed"
+    assert anamnesis.answers_json["nome"] == client.full_name
+    assert anamnesis.questionnaire_version_id is not None
     stored = db_session.query(PublicBookingToken).filter_by(client_id=client.id).one()
     assert stored.token_hash == hash_token(token)
     assert token not in stored.token_hash
@@ -199,8 +228,7 @@ def test_public_registration_rejects_honeypot_and_expired_token(api_client, db_s
     response = api_client.post(
         f"/api/v1/public/clinics/{clinic.id}/client-registration",
         json={
-            "full_name": "Bot Sintético",
-            "phone": "+55 11 98888-1003",
+            "answers": {"nome": "Bot Sintético", "telefone": "+55 11 98888-1003"},
             "website": "filled-by-automation",
         },
     )
@@ -231,6 +259,122 @@ def test_public_registration_rejects_honeypot_and_expired_token(api_client, db_s
     assert expired.status_code == 404
 
 
+
+def test_full_public_anamnesis_and_client_profile_commit_together(api_client, db_session):
+    clinic, _, _ = prepare_public_clinic(
+        db_session, email="full-anamnesis-public-owner@example.test"
+    )
+    answers = {
+        "data_ficha": "2026-12-23",
+        "nome": "Cliente Anamnese Sintético Completo",
+        "endereco": "Rua Sintética, 100",
+        "telefone": "+55 11 98888-1201",
+        "email": "cliente.sintetico@example.test",
+        "cpf": "123.456.789-00",
+        "cep": "01000-000",
+        "cidade": "São Paulo",
+        "data_nascimento": "1990-01-01",
+        "trouxe_raio_x": True,
+        "febre_reumatica": False,
+        "hepatite": False,
+        "diabetes": False,
+        "pressao_alta": False,
+        "pressao_baixa": False,
+        "hiv": False,
+        "alteracao_coagulacao": False,
+        "problemas_cicatrizacao": False,
+        "fumante": False,
+        "drogas": False,
+        "gravidez": False,
+        "bebidas_alcoolicas": False,
+        "problemas_cardiacos": False,
+        "problemas_renais": False,
+        "problemas_respiratorios": False,
+        "problemas_gastricos": False,
+        "tratamento_medico_atual": False,
+        "internacao_recente": False,
+        "motivo_internacao": "Resposta sintética",
+        "usa_medicacao": False,
+        "medicacoes": "Nenhuma",
+        "alergias": False,
+        "alergias_quais": "Nenhuma",
+        "problemas_anestesia": False,
+        "problemas_hemorragia": False,
+        "outras_doencas": False,
+        "outras_doencas_quais": "Nenhuma",
+        "ultima_visita_dentista": "2025",
+        "como_conheceu": "Indicação sintética",
+        "medo_dentista": False,
+        "tratamento_buscado": "Avaliação sintética",
+        "satisfeito_estetica": True,
+        "ritmo_musica": "Instrumental",
+        "programa_tv": "Documentários",
+        "genero_filmes": "Comédia",
+        "gosta_esportes": True,
+        "esportes_quais": "Natação",
+        "time": "Time sintético",
+        "instagram": "perfil.sintetico",
+        "observacoes": "Somente dados sintéticos",
+    }
+    response = api_client.post(
+        f"/api/v1/public/clinics/{clinic.id}/client-registration",
+        json={"answers": answers},
+    )
+    assert response.status_code == 201
+
+    client = db_session.query(Client).filter_by(clinic_id=clinic.id).one()
+    anamnesis = db_session.query(Anamnesis).filter_by(clinic_id=clinic.id).one()
+    assert client.full_name == answers["nome"]
+    assert client.address == answers["endereco"]
+    assert client.phone == answers["telefone"]
+    assert client.email == answers["email"]
+    assert client.cpf == "12345678900"
+    assert client.postal_code == answers["cep"]
+    assert client.city == answers["cidade"]
+    assert client.birth_date.isoformat() == answers["data_nascimento"]
+    assert anamnesis.answers_json == answers
+    assert anamnesis.client_id == client.id
+    assert anamnesis.confirmed_at is not None
+    assert db_session.query(PublicBookingToken).filter_by(client_id=client.id).count() == 1
+
+
+def test_public_anamnesis_rejects_unknown_fields_and_duplicate_cpf(api_client, db_session):
+    clinic, _, _ = prepare_public_clinic(
+        db_session, email="duplicate-anamnesis-public-owner@example.test"
+    )
+    unknown = api_client.post(
+        f"/api/v1/public/clinics/{clinic.id}/client-registration",
+        json={
+            "answers": {
+                "nome": "Cliente Desconhecido Sintético",
+                "telefone": "+55 11 98888-1301",
+                "campo_desconhecido": "bloqueado",
+            }
+        },
+    )
+    assert unknown.status_code == 422
+    assert db_session.query(Client).filter_by(clinic_id=clinic.id).count() == 0
+
+    register_client(
+        api_client,
+        clinic.id,
+        name="Cliente CPF Sintético",
+        phone="+55 11 98888-1302",
+        cpf="123.456.789-00",
+    )
+    duplicate = api_client.post(
+        f"/api/v1/public/clinics/{clinic.id}/client-registration",
+        json={
+            "answers": {
+                "nome": "Outro Nome Sintético",
+                "telefone": "+55 11 98888-1303",
+                "cpf": "12345678900",
+            }
+        },
+    )
+    assert duplicate.status_code == 409
+    assert db_session.query(Client).filter_by(clinic_id=clinic.id).count() == 1
+
 def test_public_rate_limiter_returns_retry_after():
     limiter = PublicRateLimiter()
     limiter.check_key("test", "synthetic-subject", limit=1, window_seconds=60)
@@ -251,8 +395,10 @@ def test_public_registration_rejects_a_clinic_that_has_not_opted_in(api_client, 
     response = api_client.post(
         f"/api/v1/public/clinics/{clinic.id}/client-registration",
         json={
-            "full_name": "Cliente Bloqueado Sintético",
-            "phone": "+55 11 98888-1004",
+            "answers": {
+                "nome": "Cliente Bloqueado Sintético",
+                "telefone": "+55 11 98888-1004",
+            },
         },
     )
     assert response.status_code == 404

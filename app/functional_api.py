@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -129,6 +129,7 @@ def _integrity_conflict(exc: IntegrityError) -> bool:
 def list_clients(
     clinic_id: UUID,
     include_inactive: bool = False,
+    search: str | None = Query(default=None, max_length=160),
     identity: Identity = Depends(get_identity),
     membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
     db: Session = Depends(get_db),
@@ -136,8 +137,25 @@ def list_clients(
     query = select(Client).where(Client.clinic_id == clinic_id)
     if not include_inactive:
         query = query.where(Client.is_active.is_(True))
+    term = (search or "").strip()
+    if term:
+        pattern = f"%{term}%"
+        query = query.where(
+            or_(
+                Client.full_name.ilike(pattern),
+                Client.cpf.ilike(pattern),
+                Client.phone.ilike(pattern),
+            )
+        )
     values = list(db.scalars(query.order_by(Client.full_name).limit(500)))
-    _audit(db, clinic_id, identity, "client.list", "client", details={"count": len(values), "role": membership.role})
+    _audit(
+        db,
+        clinic_id,
+        identity,
+        "client.list",
+        "client",
+        details={"count": len(values), "role": membership.role, "search_used": bool(term)},
+    )
     db.commit()
     return values
 
@@ -531,7 +549,7 @@ def read_anamnesis(
     anamnesis_id: UUID,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*MANAGER_ROLES)),
+    _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
 ) -> AnamnesisDetail:
     row = db.execute(select(Anamnesis, Client.full_name, QuestionnaireVersion)
         .join(Client, (Client.id == Anamnesis.client_id) & (Client.clinic_id == clinic_id))

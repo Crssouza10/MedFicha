@@ -109,3 +109,37 @@ def test_professional_user_must_belong_to_same_clinic(db_session):
         db_session.commit()
     db_session.rollback()
     assert clinic_one.id != clinic_two.id
+
+
+def test_client_search_matches_name_cpf_or_phone_inside_clinic(api_client, db_session):
+    clinic, owner = create_member(db_session, email="search-owner@example.test")
+    db_session.add_all(
+        [
+            Client(
+                clinic_id=clinic.id,
+                full_name="Cliente Busca Sintético",
+                phone="+55 11 98888-1601",
+                cpf="12345678900",
+            ),
+            Client(
+                clinic_id=clinic.id,
+                full_name="Outro Cliente Sintético",
+                phone="+55 11 98888-1602",
+            ),
+        ]
+    )
+    db_session.commit()
+    token = api_client.post(
+        "/api/v1/auth/login",
+        json={"email": owner.email, "password": "correct-horse-battery-staple"},
+    ).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    for query in ("Busca", "12345678900", "98888-1601"):
+        response = api_client.get(
+            f"/api/v1/clinics/{clinic.id}/clients",
+            params={"search": query},
+            headers=headers,
+        )
+        assert response.status_code == 200
+        assert [item["full_name"] for item in response.json()] == ["Cliente Busca Sintético"]
+

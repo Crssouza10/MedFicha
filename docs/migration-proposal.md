@@ -1,44 +1,34 @@
-# Proposta de migration inicial
+# Migrations do MEDFICHA
 
-**Revisão** 20261222_0001  
-**Estado atual** As revisões `20261222_0001`, `20261222_0002` e `20261223_0003` foram aplicadas somente ao Railway Desenvolvimento. Produção não foi alterada.  
-**Alvo** PostgreSQL 18 de Desenvolvimento somente após aceite do candidato.  
-**Rollback** Downgrade remove as tabelas e constraints criadas pela revisão.
+## Estado reconciliado
 
-## Objetivo
+As revisões `20261222_0001`, `20261222_0002` e `20261223_0003` já constam como aplicadas no PostgreSQL do ambiente Desenvolvimento. Esta etapa acrescenta a revisão `20261223_0004` para persistir os quatro campos cadastrais ausentes na tabela `clients`.
 
-Criar a base multi-clínica, autenticação e sessões, cadastro mínimo, profissionais e expediente, versões da ficha, respostas, links temporários, agendamentos e auditoria.
+A revisão `0004` é aditiva. Ela não altera nem remove valores existentes, não cria tabelas ou bancos adicionais e mantém todos os novos campos opcionais. O serviço de API existente aplica `alembic upgrade head` no pre-deploy. A aplicação fica limitada ao Railway Desenvolvimento e ao banco PostgreSQL existente.
 
-## Condição para agendamento
+## Revisão 20261223_0004
 
-Em PostgreSQL a migration habilita btree_gist e adiciona uma exclusion constraint GiST. As restrições impedem intervalos sobrepostos quando a clínica e profissional são iguais ou quando a clínica e o cliente são iguais, sempre que o agendamento está pendente ou confirmado. Cancelados deixam de bloquear horário. Horários são intervalos half-open, incluindo início e excluindo fim.
+**Arquivo** `alembic/versions/20261223_0004_client_contact.py`  
+**Dependência** `20261223_0003`
 
-## Critérios para aplicação
+### Upgrade
 
-- Revisão Maximus aprovada.
-- Ambiente confirmado como Desenvolvimento e serviço Postgres pelo ID da OS.
-- Backup e procedimento de restauração conhecidos.
-- Teste de upgrade em PostgreSQL descartável concluído.
-- Teste de downgrade concluído em banco descartável.
-- Sem dados clínicos reais.
-- Aplicação no Railway ainda depende de autorização e etapa própria. Esta proposta não é uma ordem de execução.
+Adiciona ao perfil do cliente:
 
-## Migration aditiva de cadastro operacional
+- `email VARCHAR(320) NULL`
+- `address VARCHAR(240) NULL`
+- `postal_code VARCHAR(16) NULL`
+- `city VARCHAR(120) NULL`
 
-**Revisão** 20261222_0002, dependente da 20261222_0001.  
-**Estado** Proposta para revisão. Não aplicada ao Railway.
+As respostas originais permanecem também em `anamneses.answers_json`, sempre vinculadas à versão do questionário.
 
-A revisão adiciona a coluna opcional `clients.gender` e `clients.is_active`, inicializada como verdadeira. Inativar preserva vínculos de agenda e ficha. O downgrade remove as duas colunas e descarta valores de gênero registrados após a migration. Upgrade, downgrade e novo upgrade devem ser validados somente no Postgres efêmero do CI.
+### Downgrade
 
+Remove as quatro colunas. Qualquer conteúdo cadastral gravado nelas após o upgrade seria descartado. Por isso, o downgrade é validado apenas em banco PostgreSQL descartável no CI. Em Desenvolvimento, não há downgrade automático.
 
-## Migration aditiva do agendamento público
+## Validação
 
-**Revisão** `20261223_0003`, dependente da `20261222_0002`.  
-**Arquivo** `alembic/versions/20261223_0003_public_booking.py`.  
-**Estado final** Aplicada em `2026-12-23` no ambiente Railway Desenvolvimento pelo pre-deploy da API, deployment `a8a32b92-3302-425e-8e0e-eb14a3a3bcff`, SHA `5fc763ffa4d7292348da960e88f2d86ae2650209`.
-
-A migration adiciona `clinics.public_booking_enabled` com valor inicial falso e cria `public_booking_tokens`, com FK composta de clínica e cliente, unicidade do hash e índice de expiração. O downgrade remove os tokens e a coluna de ativação. Executar e validar somente no PostgreSQL existente de Desenvolvimento, sem criar banco adicional.
-
-## Evidência operacional OS-MED-HEF-004
-
-O deployment final executou o pre-deploy existente `alembic upgrade head && python scripts/seed_development.py` no serviço de API já existente. O Railway reportou o deployment como SUCCESS e a API retornou `/health` = `ok` e `/ready` = `ready`. O CI #53 validou upgrade, downgrade e novo upgrade em um PostgreSQL descartável.
+- O CI executa upgrade, downgrade e novo upgrade em PostgreSQL descartável.
+- Os testes exercitam a gravação transacional de cliente, anamnese e token público.
+- A execução em Railway fica restrita ao ambiente Desenvolvimento pela OS-MED-HEF-005-R1.
+- Não usar dados reais, não alterar production, não criar banco ou recurso duplicado, e não configurar backups neste ciclo.

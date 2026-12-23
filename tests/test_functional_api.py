@@ -183,7 +183,7 @@ def test_appointments_apply_hours_breaks_and_conflict_guards(api_client, db_sess
     assert reused.status_code == 201
 
 
-def test_attendant_can_list_anamnesis_status_but_not_read_answers(api_client, db_session):
+def test_attendant_can_list_anamnesis_status_and_read_authorized_answers(api_client, db_session):
     clinic, owner = create_member(db_session, email="anamnesis-owner@example.test")
     client = Client(clinic_id=clinic.id, full_name="Cliente ficha teste")
     questionnaire = QuestionnaireVersion(
@@ -211,5 +211,6 @@ def test_attendant_can_list_anamnesis_status_but_not_read_answers(api_client, db
     summary = api_client.get(f"/api/v1/clinics/{clinic.id}/anamneses", headers=headers)
     assert summary.status_code == 200
     assert summary.json()[0]["status"] == "confirmed"
-    denied = api_client.get(f"/api/v1/clinics/{clinic.id}/anamneses/{item.id}", headers=headers)
-    assert denied.status_code == 403
+    detail = api_client.get(f"/api/v1/clinics/{clinic.id}/anamneses/{item.id}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["answers"]["hiv"] is False

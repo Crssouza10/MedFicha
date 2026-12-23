@@ -6,7 +6,7 @@ Aplicação de ficha cadastral e anamnese, agenda e gestão de clínica. Projeto
 
 A branch `development` contém os fluxos integrados da OS-MED-HEF-004 e está implantada no ambiente Railway Desenvolvimento. A interface usa o projeto Vercel existente em Preview protegido. Usar somente dados sintéticos. Produção não faz parte deste ambiente.
 
-A interface original foi preservada. O Módulo Avaliação permite abrir a ficha cadastral sem autenticação da aplicação, revisar e salvar os dados e seguir ao agendamento público. O fluxo público exige clínica habilitada, usa um token temporário de uso único e calcula horários pela API. As funcionalidades administrativas continuam protegidas por autenticação e autorização por clínica e papel.
+A interface preserva o Módulo Avaliação e o módulo autenticado do atendente. A ficha integral de anamnese de duas páginas é o cadastro do cliente. O cliente escolhe a clínica destinatária, preenche e revisa as respostas sem login da aplicação. A API salva cliente e anamnese em uma transação e emite token temporário para continuar ao agendamento. A equipe continua sujeita à autenticação e à autorização por clínica e papel.
 
 ## Arquitetura
 
@@ -20,13 +20,14 @@ A interface original foi preservada. O Módulo Avaliação permite abrir a ficha
 - Questionário versionado em `app/questionnaire.py` e `docs/questionnaire-v1.md`
 - Constraints PostgreSQL para evitar sobreposição de agendamentos ativos
 
-A migration `20261223_0003` adiciona a ativação explícita de agenda pública por clínica e os tokens temporários associados a cliente e clínica. Ela foi executada no deployment de Desenvolvimento. As migrations e testes automatizados também são validados em PostgreSQL descartável no CI.
+A migration `20261223_0004` acrescenta e-mail, endereço, CEP e cidade ao perfil de clientes. Ela é incremental e reutiliza as tabelas existentes. O deployment em Desenvolvimento aplica a cadeia de migrations por Alembic. O CI valida upgrade, downgrade e novo upgrade em PostgreSQL descartável.
 
-## Rotas públicas de ficha cadastral e agendamento
+## Rotas públicas de anamnese e agendamento
 
 - `GET /api/v1/public/clinics` lista somente clínicas habilitadas
+- `GET /api/v1/public/clinics/{clinic_id}/questionnaire` retorna a versão publicada para a clínica
 - `GET /api/v1/public/clinics/{clinic_id}/professionals` lista nomes e expediente sem dados de contato
-- `POST /api/v1/public/clinics/{clinic_id}/client-registration` cria cadastro após revisão e emite token válido por 30 minutos
+- `POST /api/v1/public/clinics/{clinic_id}/client-registration` grava cliente e anamnese em uma transação após revisão e emite token válido por 30 minutos
 - `GET /api/v1/public/clinics/{clinic_id}/availability` lista horários livres com `Authorization: Booking <token>`
 - `POST /api/v1/public/clinics/{clinic_id}/appointments` confirma um agendamento vinculado ao token
 
@@ -48,7 +49,7 @@ Não use a base Railway compartilhada em testes locais. Para criar uma clínica 
 
 - `GET /health` confirma que o processo responde.
 - `GET /ready` verifica a conexão com o banco.
-- CI #51 no SHA `9d50446f3fbed24176ac1ec33a08904f283fff2d` aprovou sintaxe JavaScript, Ruff, 35 testes e migration upgrade, downgrade e novo upgrade em PostgreSQL descartável.
+- O próximo CI validará a alteração da ficha, os contratos da API, os controles de clínica, as migrations e a regressão de agendamento público.
 
 ## Segurança e privacidade
 

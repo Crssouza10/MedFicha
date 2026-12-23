@@ -1,6 +1,6 @@
 # Contratos de integração do frontend
 
-**Escopo** MEDFICHA em desenvolvimento. Os fluxos públicos de ficha cadastral e agendamento foram validados e implantados no ambiente Desenvolvimento sob a OS-MED-HEF-004. O candidato final está no SHA `5fc763ffa4d7292348da960e88f2d86ae2650209`.
+**Escopo** MEDFICHA em desenvolvimento. A OS-MED-HEF-005 usa a ficha integral de duas páginas como instrumento de cadastramento. Os dados cadastrais e respostas ficam associados à mesma clínica e à versão do questionário.
 
 ## Autenticação e clínica ativa
 
@@ -16,7 +16,7 @@ O token bearer é mantido somente na memória do navegador. A clínica seleciona
 
 | Método e rota | Finalidade | Papel mínimo |
 |---|---|---|
-| `GET /api/v1/clinics/{clinic_id}/clients` | Consulta clientes ativos da clínica | owner, admin, attendant |
+| `GET /api/v1/clinics/{clinic_id}/clients` | Consulta clientes ativos da clínica. O parâmetro `search` filtra nome, CPF ou telefone | owner, admin, attendant |
 | `POST /api/v1/clinics/{clinic_id}/clients` | Cria cliente | owner, admin, attendant |
 | `PUT /api/v1/clinics/{clinic_id}/clients/{client_id}` | Atualiza cliente | owner, admin, attendant |
 | `DELETE /api/v1/clinics/{clinic_id}/clients/{client_id}` | Inativa e preserva o histórico | owner, admin, attendant |
@@ -45,9 +45,9 @@ A criação recebe `client_id`, `professional_id`, `appointment_type`, `appointm
 | `POST /api/v1/clinics/{clinic_id}/intake-links` | Cria ficha vinculada a cliente e versão publicada | owner, admin, attendant |
 | `GET /api/v1/public/intake` | Lê versão do questionário pelo token individual | token válido |
 | `PUT /api/v1/public/intake/answers` | Valida e salva as respostas | token válido |
-| `POST /api/v1/public/intake/confirm` | Confirma e consome o link | token válido |
+| `POST /api/v1/public/intake/confirm` | Confirma, consome o link e completa apenas campos cadastrais ainda vazios | token válido |
 | `GET /api/v1/clinics/{clinic_id}/anamneses` | Lista status e versão, sem conteúdo clínico | owner, admin, attendant |
-| `GET /api/v1/clinics/{clinic_id}/anamneses/{anamnesis_id}` | Lê respostas e esquema versionado | owner, admin |
+| `GET /api/v1/clinics/{clinic_id}/anamneses/{anamnesis_id}` | Lê respostas e esquema versionado, com auditoria | owner, admin, attendant |
 
 O token fica no fragmento da URL, é removido do histórico visível assim que capturado e permanece apenas em memória durante o preenchimento. Nenhum envio por WhatsApp ou provedor externo foi habilitado.
 
@@ -63,16 +63,19 @@ O token fica no fragmento da URL, é removido do histórico visível assim que c
 O formulário e as rotas públicas destinam-se somente a dados sintéticos durante este ciclo. A ficha cadastral é registrada após uma etapa de revisão. O salvamento emite um token aleatório válido por 30 minutos, armazena apenas seu hash e o usa para consultar horários e realizar um único agendamento. A API não oferece busca ou leitura pública de cadastros existentes.
 
 
-## Ficha cadastral e agendamento públicos — OS-MED-HEF-004
+## Ficha de anamnese e agendamento públicos — OS-MED-HEF-005
 
 | Método e rota | Finalidade | Acesso |
 |---|---|---|
 | `GET /api/v1/public/clinics` | Lista clínicas ativas que habilitaram o fluxo público | Público, limitado |
+| `GET /api/v1/public/clinics/{clinic_id}/questionnaire` | Retorna o questionário publicado e sua versão para a clínica | Público, clínica habilitada, limitado |
+| `POST /api/v1/public/clinics/{clinic_id}/client-registration` | Confirma a ficha integral, cria cliente e anamnese e emite token de agendamento | Público, clínica habilitada, limite de tentativas |
 | `GET /api/v1/public/clinics/{clinic_id}/professionals` | Lista nome, expediente e intervalos de profissionais ativos | Público, clínica habilitada |
-| `POST /api/v1/public/clinics/{clinic_id}/client-registration` | Registra um novo cliente após revisão do formulário e emite token de fluxo temporário | Público, clínica habilitada, limite de tentativas |
 | `GET /api/v1/public/clinics/{clinic_id}/availability` | Lista horários livres calculados no servidor | `Authorization: Booking <token>` |
 | `POST /api/v1/public/clinics/{clinic_id}/appointments` | Confirma um agendamento para o cliente vinculado ao token | `Authorization: Booking <token>`, token consumido uma vez |
 
-A clínica é identificada por ID e precisa ter `public_booking_enabled=true`. O token fica associado conjuntamente à clínica e ao cliente por chave estrangeira composta. O cliente é derivado no servidor pelo token e não pode ser escolhido pelo navegador. Os horários consideram expediente, intervalo, fuso da clínica, cliente e compromissos pendentes ou confirmados. A API repete a validação no salvamento e as exclusões GiST no PostgreSQL protegem contra concorrência.
+O corpo de cadastro público contém `answers` com os IDs da versão retornada e um campo honeypot `website`. A clínica é identificada por ID e precisa ter `public_booking_enabled=true`. O servidor valida os campos contra a versão publicada e grava o perfil do cliente, as respostas integrais, a confirmação e o token de agendamento em uma transação. Nome e telefone são necessários para o perfil e o fluxo de agenda. Os demais campos da ficha permanecem opcionais. CPF duplicado ou combinação repetida de nome e telefone recebe conflito genérico, sem revelar cadastros existentes.
 
-A proteção contra abuso nesta versão usa limites por IP/chave de telefone em memória do processo, campos honeypot e token de uso único. Ela não é distribuída entre réplicas e CORS não é autenticação. Exigir limitação distribuída ou controle de borda antes de uso público em produção.
+Para links individuais do atendente, o token já vincula a anamnese ao cliente e à clínica. Na confirmação, dados pessoais preenchem apenas atributos cadastrais vazios. Uma resposta anônima não sobrescreve dados já existentes. A equipe owner, admin e attendant pode abrir fichas conforme a autorização registrada pela clínica e a leitura é auditada. Nenhuma busca pública de cliente existe.
+
+A proteção contra abuso nesta versão usa limites por IP e telefone em memória do processo, honeypot e token de uso único. O limite não é distribuído entre réplicas e CORS não é autenticação. Exigir limitação distribuída ou controle de borda antes de uso público em produção. Preenchimento por voz e envio por WhatsApp continuam desativados nesta etapa.
