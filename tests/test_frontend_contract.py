@@ -35,6 +35,7 @@ def test_frontend_uses_api_without_demo_records_or_browser_persistence():
     assert script.count("function chooseSlot(") == 1
     assert "function editPublicClientReview(" in script
     assert "publicRegistrationReview" in script
+    assert "group.appendChild(input);" in script
     assert '"Booking "+bookingToken' in script
     assert 'if(id==="agendar-publico"&&!publicBookingToken)' in script
     assert 'if(id==="cadastro"){loadData().catch' in script

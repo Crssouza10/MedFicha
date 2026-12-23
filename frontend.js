@@ -168,6 +168,7 @@
         if(requireIdentity&&["nome","telefone"].includes(q.id))input.required=true;
         if(q.id==="telefone")input.autocomplete="tel";
         if(q.id==="nome")input.autocomplete="name";
+        group.appendChild(input);
         grid.appendChild(group);
       });
       block.appendChild(grid);host.appendChild(block);
