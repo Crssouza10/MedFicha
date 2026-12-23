@@ -243,15 +243,15 @@ def register_public_client(
     )
     raw_token = secrets.token_urlsafe(32)
     expires_at = utc_now() + BOOKING_TOKEN_TTL
-    access = PublicBookingToken(
-        clinic_id=clinic.id,
-        client_id=client.id,
-        token_hash=hash_token(raw_token),
-        expires_at=expires_at,
-    )
     db.add(client)
     try:
         db.flush()
+        access = PublicBookingToken(
+            clinic_id=clinic.id,
+            client_id=client.id,
+            token_hash=hash_token(raw_token),
+            expires_at=expires_at,
+        )
         db.add(access)
         db.add(
             AuditEvent(
