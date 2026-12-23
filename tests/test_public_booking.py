@@ -48,6 +48,7 @@ def register_client(api_client, clinic_id, *, name, phone):
         },
     )
     assert response.status_code == 201
+    assert set(response.json()) == {"token", "expires_at"}
     return response.json()["token"]
 
 
@@ -217,3 +218,22 @@ def test_public_rate_limiter_returns_retry_after():
         limiter.check_key("test", "synthetic-subject", limit=1, window_seconds=60)
     assert error.value.status_code == 429
     assert error.value.headers["Retry-After"]
+
+
+
+def test_public_registration_rejects_a_clinic_that_has_not_opted_in(api_client, db_session):
+    clinic, _, _ = prepare_public_clinic(
+        db_session, email="disabled-public-owner@example.test"
+    )
+    clinic.public_booking_enabled = False
+    db_session.commit()
+
+    response = api_client.post(
+        f"/api/v1/public/clinics/{clinic.id}/client-registration",
+        json={
+            "full_name": "Cliente Bloqueado Sintético",
+            "phone": "+55 11 98888-1004",
+        },
+    )
+    assert response.status_code == 404
+    assert db_session.query(Client).filter_by(clinic_id=clinic.id).count() == 0
