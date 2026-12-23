@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.normalization import (
+from .normalization import (
     normalize_cpf,
     normalize_email,
     normalize_phone_br,
