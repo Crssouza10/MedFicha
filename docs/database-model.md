@@ -8,7 +8,7 @@ Todos os dados de negócio pertencem a uma clínica e usam clinic_id. A associa�
 | users | PK id, e-mail único normalizado, hash de senha e estado |
 | clinic_memberships | PK id, FK clinic_id e user_id, papel e unicidade do vínculo |
 | auth_sessions | PK id, FK user_id, hash único do token, expiração e revogação |
-| clients | PK id, FK clinic_id, nome, contato, CPF, nascimento, gênero opcional e estado ativo |
+| clients | PK id, FK clinic_id, nome, telefone, e-mail, endereço, CEP, cidade, CPF, nascimento, gênero opcional e estado ativo |
 | professionals | PK id, FK clinic_id, vínculo opcional a uma membership da mesma clínica e dados profissionais |
 | work_days | PK id, FK clinic_id e professional_id, dia e intervalos |
 | questionnaire_versions | PK id, FK clinic_id, número, JSONB e estado de publicação |
@@ -37,4 +37,5 @@ Todos os dados de negócio pertencem a uma clínica e usam clinic_id. A associa�
 - `clinics.public_booking_enabled` é falso por padrão e permite ativação explícita por clínica.
 - `public_booking_tokens` guarda clínica, cliente, hash do token, expiração, revogação, consumo e criação. Não armazena o token em claro.
 - FK composta `(clinic_id, client_id)` garante que o token só vincule um cliente da própria clínica. A chave do token é única e há índice por clínica e expiração.
-- O registro público cria cliente novo e token individual. A API não oferece busca pública de clientes existentes. A criação de agendamento reutiliza a integridade e as exclusões da tabela `appointments`.
+- A ficha pública confirma cliente e anamnese na mesma transação, guarda o questionário completo na versão publicada e emite o token temporário de agendamento. A API não oferece busca pública de clientes existentes. Correspondências de CPF ou da combinação nome e telefone recebem conflito genérico para evitar exposição e duplicação.
+- A migration `20261223_0004` adiciona e-mail, endereço, CEP e cidade ao perfil relacional de clientes. Os campos pessoais continuam preservados também no JSON versionado da anamnese. As respostas clínicas e pessoais mantêm a versão usada no momento da confirmação.

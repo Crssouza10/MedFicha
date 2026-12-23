@@ -289,6 +289,19 @@
   .reveal{opacity:0;transform:translateY(26px);transition:.7s}
   .reveal.visivel{opacity:1;transform:none}
   @media(max-width:768px){.nav-links a:not(.btn){display:none}.hero{padding:46px 0 76px}.modal-body{padding:18px}}
+  .client-actions-grid{display:grid;grid-template-columns:1fr;gap:9px;margin:0 0 22px}
+  .client-action{width:100%;border:0;border-radius:14px;padding:15px 18px;color:#fff;font-size:1rem;font-weight:700;cursor:pointer}
+  .client-action.blue{background:#1d63d4}.client-action.green{background:#159447}.client-action.orange{background:#e99413}.client-action.purple{background:#7850c7}
+  .client-search{margin:16px 0 12px;padding:14px;background:#f1f5f9;border-radius:12px}
+  .client-search label{display:block;font-weight:700;color:var(--azul-escuro);margin-bottom:6px}
+  .client-search div{display:flex;gap:8px;flex-wrap:wrap}.client-search input{flex:1;min-width:220px;padding:12px;border:1px solid #cbd5e1;border-radius:10px}
+  .anamnese-review{white-space:pre-wrap;max-height:55vh;overflow:auto;font:inherit;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px}
+  .questionnaire-section{margin:18px 0;padding:18px;background:#f8fbff;border:1px solid #dbeafe;border-radius:14px}
+  .questionnaire-section h3{color:var(--azul-escuro);margin-bottom:14px}
+  .voice-preparation{display:flex;flex-direction:column;gap:6px;margin:18px 0;padding:12px;background:#f1f5f9;border-radius:10px;color:var(--cinza);font-size:.9rem}
+  .voice-preparation button{align-self:flex-start;border:0;background:#e2e8f0;color:#64748b;border-radius:9px;padding:10px 14px;font-weight:700}
+  .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+  @media(max-width:600px){.questionnaire-section{padding:12px}.client-actions-grid{gap:8px}.client-action{padding:14px}}
 </style>
 </head>
 <body>
@@ -416,7 +429,7 @@
           <li>Horários respeitam o expediente do profissional</li>
         </ul>
         <span class="status publico">🌐 ACESSO PÚBLICO</span>
-        <button class="btn-modulo publico" onclick="abrirModal('ficha-publica')">📋 Acessar Ficha Cadastral</button>
+        <button class="btn-modulo publico" onclick="abrirModal('ficha-publica')">📋 Acessar Ficha de Anamnese</button>
         <button class="btn-modulo agendar" onclick="abrirModal('agendar-publico')">🗓️ Agendar Avaliação</button>
       </div>
 
@@ -515,78 +528,69 @@
   </div>
 </div>
 
-<!-- FICHA PÚBLICA -->
+<!-- FICHA DE ANAMNESE PÚBLICA -->
 <div class="modal-overlay" id="modal-ficha-publica">
-  <div class="modal" style="max-width:620px">
+  <div class="modal" style="max-width:900px">
     <div class="modal-header verde">
-      <div><h2>📋 Ficha Cadastral</h2><p>Preencha sem senha da aplicação</p></div>
+      <div><h2>📋 Ficha de Anamnese</h2><p>Preencha manualmente sem login ou senha da aplicação</p></div>
       <button class="fechar" onclick="fecharModal('ficha-publica')">✕</button>
     </div>
     <div class="modal-body">
       <form id="publicClientRegistrationForm" style="display:none" onsubmit="salvarCadastroPublico(event)">
         <div id="publicClientEntryFields">
-        <p class="hint">A ficha será associada à clínica selecionada. Use apenas seus próprios dados.</p>
-        <div class="form-campo" id="publicClinicChoiceWrap">
-          <label for="publicClinicChoice">Clínica destinatária</label>
-          <select id="publicClinicChoice" required></select>
-        </div>
-        <div class="form-grid">
-          <div class="form-campo" style="grid-column:1/-1">
-            <label for="publicClientName">Nome completo</label>
-            <input id="publicClientName" type="text" maxlength="160" autocomplete="name" required>
+          <p class="hint">A ficha preenchida será associada somente à clínica selecionada. Nome e telefone são necessários para criar o cadastro do cliente e permitir o agendamento.</p>
+          <div class="form-campo" id="publicClinicChoiceWrap">
+            <label for="publicClinicChoice">Clínica destinatária</label>
+            <select id="publicClinicChoice" required></select>
           </div>
-          <div class="form-campo">
-            <label for="publicClientPhone">Telefone para contato</label>
-            <input id="publicClientPhone" type="tel" maxlength="32" autocomplete="tel" required>
+          <p class="hint" id="publicClinicDestination"></p>
+          <p class="hint" id="publicQuestionnaireVersion"></p>
+          <div id="publicQuestionnaireFields"></div>
+          <div class="voice-preparation">
+            <button type="button" disabled aria-disabled="true">🎙️ Preenchimento por voz — etapa posterior</button>
+            <span>O formulário atual aceita preenchimento manual. Nenhum microfone ou provedor de voz é acionado.</span>
           </div>
-          <div class="form-campo">
-            <label for="publicClientBirth">Data de nascimento</label>
-            <input id="publicClientBirth" type="date" autocomplete="bday">
+          <p class="hint">Estas informações são estritamente confidenciais e serão utilizadas apenas pelos profissionais da clínica.</p>
+          <div aria-hidden="true" class="honeypot">
+            <label for="publicWebsite">Deixe este campo vazio</label>
+            <input id="publicWebsite" type="text" tabindex="-1" autocomplete="off">
           </div>
-          <div class="form-campo">
-            <label for="publicClientCpf">CPF, se necessário</label>
-            <input id="publicClientCpf" type="text" maxlength="14" autocomplete="off">
+          <div class="form-acoes">
+            <button type="submit" class="btn-salvar-prof">👁️ Revisar respostas</button>
+            <button type="button" class="btn-cancelar" onclick="fecharModal('ficha-publica')">Voltar</button>
           </div>
-          <div class="form-campo">
-            <label for="publicClientGender">Gênero, opcional</label>
-            <select id="publicClientGender">
-              <option value="">Prefiro não informar</option>
-              <option>Feminino</option><option>Masculino</option><option>Outro</option>
-            </select>
-          </div>
-        </div>
-        <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
-          <label for="publicWebsite">Deixe este campo vazio</label>
-          <input id="publicWebsite" type="text" tabindex="-1" autocomplete="off">
-        </div>
-        <div class="form-acoes">
-          <button type="submit" class="btn-salvar-prof">👁️ Revisar ficha</button>
-          <button type="button" class="btn-cancelar" onclick="fecharModal('ficha-publica')">Voltar</button>
-        </div>
         </div>
         <div id="publicClientReview" style="display:none">
-          <p class="hint">Confira os dados antes de salvar.</p>
-          <pre id="publicClientReviewSummary" style="white-space:pre-wrap;font:inherit;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px"></pre>
+          <h3 style="color:var(--azul-escuro);margin-bottom:12px">Revise a ficha completa antes de confirmar</h3>
+          <pre id="publicClientReviewSummary" class="anamnese-review"></pre>
           <div class="form-acoes">
-            <button type="button" class="btn-cancelar" onclick="editarCadastroPublico()">Editar dados</button>
+            <button type="button" class="btn-cancelar" onclick="editarCadastroPublico()">Editar respostas</button>
             <button type="submit" class="btn-salvar-prof">✅ Confirmar e salvar ficha</button>
           </div>
         </div>
         <p id="publicRegistrationError" class="hint" role="alert"></p>
       </form>
       <div id="publicClientSaved" class="sucesso-msg" style="display:none">
-        <strong>✅ Ficha salva</strong>
+        <strong>✅ Ficha de anamnese salva</strong>
         <p id="publicClientSavedMessage" style="margin:10px 0"></p>
         <button type="button" class="btn-confirmar-ag" onclick="abrirModal('agendar-publico')">🗓️ Continuar para Agendar Avaliação</button>
       </div>
       <div id="publicIntakeStatus" class="vazio-msg" style="display:none"></div>
       <form id="publicIntakeForm" style="display:none" onsubmit="salvarAnamnesePublica(event)">
         <div id="questionnaireFields"></div>
-        <div class="form-acoes">
-          <button type="submit" class="btn-salvar-prof">💾 Salvar respostas</button>
-          <button type="button" class="btn btn-success" onclick="confirmarAnamnesePublica()">✅ Confirmar ficha</button>
+        <div id="intakeReviewPanel" style="display:none">
+          <h3 style="color:var(--azul-escuro);margin-bottom:12px">Revise as respostas antes de confirmar</h3>
+          <pre id="intakeReviewSummary" class="anamnese-review"></pre>
+          <div class="form-acoes">
+            <button type="button" class="btn-cancelar" onclick="editarRespostasAnamnese()">Editar respostas</button>
+            <button type="button" class="btn-salvar-prof" onclick="confirmarAnamnesePublica()">✅ Confirmar ficha</button>
+          </div>
         </div>
-        <p class="hint">Este questionário clínico permanece em link individual, com expiração e uso único.</p>
+        <div class="form-acoes" id="intakeActions">
+          <button type="submit" class="btn-salvar-prof">💾 Salvar respostas</button>
+          <button type="button" class="btn btn-success" onclick="revisarAnamnesePublica()">👁️ Revisar e confirmar</button>
+        </div>
+        <p class="hint">Este link individual é temporário, vinculado ao cadastro da clínica e consumido após a confirmação.</p>
       </form>
     </div>
   </div>
@@ -600,6 +604,12 @@
       <button class="fechar" onclick="fecharModal('clientes')">✕</button>
     </div>
     <div class="modal-body">
+      <div class="client-actions-grid" aria-label="Ações do cadastro do cliente">
+        <button class="client-action blue" onclick="abrirEnvioFicha()">➤ Enviar Ficha Anamnese</button>
+        <button class="client-action green" onclick="cadastrarClienteManual()">♙ Cadastrar Cliente</button>
+        <button class="client-action orange" onclick="alterarClientePesquisado()">✎ Alterar Cliente</button>
+        <button class="client-action purple" onclick="procurarCliente()">⌕ Procurar Cliente</button>
+      </div>
       <div class="crud-toolbar">
         <h3 style="color:var(--azul-escuro)">Clientes <span class="contador" style="background:var(--azul)" id="contadorCli">0</span></h3>
         <button class="btn-novo azul" onclick="novoCliente()">➕ Novo Cliente</button>
@@ -609,7 +619,11 @@
         <input type="hidden" id="cliId">
         <div class="form-grid">
           <div class="form-campo"><label>👤 Nome Completo</label><input type="text" id="cliNome" placeholder="Ex: Maria da Silva"></div>
-          <div class="form-campo"><label>📱 Telefone</label><input type="tel" id="cliTel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
+          <div class="form-campo"><label>📱 Telefone</label><input type="tel" id="cliTel" placeholder="(00) 00000-0000" maxlength="32"></div>
+          <div class="form-campo"><label>✉️ E-mail</label><input type="email" id="cliEmail" maxlength="320" autocomplete="email"></div>
+          <div class="form-campo" style="grid-column:1/-1"><label>🏠 Endereço</label><input type="text" id="cliEndereco" maxlength="240" autocomplete="street-address"></div>
+          <div class="form-campo"><label>📮 CEP</label><input type="text" id="cliCep" maxlength="16" autocomplete="postal-code"></div>
+          <div class="form-campo"><label>🏙️ Cidade</label><input type="text" id="cliCidade" maxlength="120" autocomplete="address-level2"></div>
           <div class="form-campo"><label>🎂 Data de Nascimento</label><input type="date" id="cliNasc"></div>
           <div class="form-campo"><label>🔢 CPF</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="14"></div>
           <div class="form-campo" style="grid-column:1/-1"><label>⚧ Gênero</label>
@@ -617,6 +631,12 @@
         </div>
         <div class="form-acoes"><button class="btn-salvar-prof" onclick="salvarCliente()">💾 Salvar Cliente</button>
           <button class="btn-cancelar" onclick="cancelarCli()">Cancelar</button></div>
+      </div>
+      <div class="client-search">
+        <label for="clienteBusca">Procurar por nome, CPF ou telefone</label>
+        <div><input type="search" id="clienteBusca" maxlength="160" autocomplete="off" placeholder="Digite para localizar cliente" onkeydown="if(event.key==='Enter'){event.preventDefault();procurarClientes();}">
+          <button type="button" class="btn-novo azul" onclick="procurarClientes()">Procurar</button>
+          <button type="button" class="btn-cancelar" onclick="document.getElementById('clienteBusca').value='';procurarClientes()">Limpar</button></div>
       </div>
       <div class="tabela-wrap" style="margin-top:0">
         <table><thead><tr><th>Nome</th><th>Telefone</th><th>Nascimento</th><th>CPF</th><th>Gênero</th><th>Ações</th></tr></thead>

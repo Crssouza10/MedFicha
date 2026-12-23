@@ -1,10 +1,10 @@
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -201,6 +201,7 @@ def read_intake(context: IntakeContext = Depends(get_intake_context)) -> IntakeV
         title=context.questionnaire.title,
         questionnaire_schema=context.questionnaire.schema_json,
         status=context.anamnesis.status,
+        answers=context.anamnesis.answers_json,
     )
 
 
@@ -238,6 +239,60 @@ def confirm_intake(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Save at least one answer before confirmation.",
         )
+    client = db.scalar(
+        select(Client)
+        .where(
+            Client.id == context.anamnesis.client_id,
+            Client.clinic_id == context.access.clinic_id,
+        )
+        .with_for_update()
+    )
+    if client is None:
+        raise HTTPException(status_code=404, detail="Cliente associado à ficha não encontrado.")
+
+    answers = context.anamnesis.answers_json
+    profile_fields = (
+        ("phone", "telefone"),
+        ("email", "email"),
+        ("address", "endereco"),
+        ("postal_code", "cep"),
+        ("city", "cidade"),
+    )
+    filled_fields: list[str] = []
+    for field_name, answer_key in profile_fields:
+        value = str(answers.get(answer_key) or "").strip()
+        if value and not getattr(client, field_name):
+            setattr(client, field_name, value)
+            filled_fields.append(field_name)
+
+    birth_value = answers.get("data_nascimento")
+    if birth_value and client.birth_date is None:
+        client.birth_date = date.fromisoformat(birth_value)
+        filled_fields.append("birth_date")
+
+    cpf_value = str(answers.get("cpf") or "").strip()
+    cpf_digits = "".join(character for character in cpf_value if character.isdigit())
+    if cpf_digits and len(cpf_digits) == 11 and client.cpf is None:
+        normalized_existing_cpf = func.replace(
+            func.replace(
+                func.replace(func.replace(Client.cpf, ".", ""), "-", ""),
+                "/",
+                "",
+            ),
+            " ",
+            "",
+        )
+        duplicate = db.scalar(
+            select(Client.id).where(
+                Client.clinic_id == context.access.clinic_id,
+                Client.id != client.id,
+                normalized_existing_cpf == cpf_digits,
+            )
+        )
+        if duplicate is None:
+            client.cpf = cpf_digits
+            filled_fields.append("cpf")
+
     now = utc_now()
     context.anamnesis.status = "confirmed"
     context.anamnesis.confirmed_at = now
@@ -248,10 +303,14 @@ def confirm_intake(
             action="intake.confirmed",
             object_type="anamnesis",
             object_id=str(context.anamnesis.id),
-            details={"questionnaire_version": context.questionnaire.version},
+            details={
+                "questionnaire_version": context.questionnaire.version,
+                "client_profile_fields_filled": filled_fields,
+            },
         )
     )
     db.commit()
+
     return IntakeConfirmation(
         id=context.anamnesis.id,
         status=context.anamnesis.status,

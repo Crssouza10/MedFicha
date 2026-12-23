@@ -55,14 +55,34 @@ def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_se
     saved = api_client.put(
         "/api/v1/public/intake/answers",
         headers=intake_headers,
-        json={"answers": {"nome": "Cliente Sintético", "hiv": False}},
+        json={
+            "answers": {
+                "nome": "Cliente Sintético",
+                "telefone": "+55 11 98888-1401",
+                "email": "cliente.sintetico@example.test",
+                "endereco": "Rua Sintética, 50",
+                "cep": "01000-000",
+                "cidade": "São Paulo",
+                "data_nascimento": "1990-01-01",
+                "hiv": False,
+            }
+        },
     )
     assert saved.status_code == 204
+    resumed = api_client.get("/api/v1/public/intake", headers=intake_headers)
+    assert resumed.status_code == 200
+    assert resumed.json()["answers"]["hiv"] is False
 
     confirmed = api_client.post("/api/v1/public/intake/confirm", headers=intake_headers)
     assert confirmed.status_code == 200
     assert confirmed.json()["status"] == "confirmed"
     assert db_session.query(Anamnesis).one().confirmed_at is not None
+    assert client.phone == "+55 11 98888-1401"
+    assert client.email == "cliente.sintetico@example.test"
+    assert client.address == "Rua Sintética, 50"
+    assert client.postal_code == "01000-000"
+    assert client.city == "São Paulo"
+    assert client.birth_date.isoformat() == "1990-01-01"
     assert api_client.get("/api/v1/public/intake", headers=intake_headers).status_code == 404
     assert api_client.post("/api/v1/public/intake/confirm", headers=intake_headers).status_code == 404
     assert (
@@ -132,3 +152,35 @@ def test_staff_revocation_makes_individual_link_unavailable(api_client, db_sessi
         ).status_code
         == 404
     )
+
+
+def test_confirmed_intake_fills_only_empty_client_profile_fields(api_client, db_session: Session):
+    clinic, client, staff_headers = setup_intake(db_session, api_client)
+    client.phone = "+55 11 98888-1501"
+    client.address = "Endereço já cadastrado"
+    db_session.commit()
+    created = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/intake-links",
+        headers=staff_headers,
+        json={"client_id": str(client.id)},
+    )
+    intake_headers = {"Authorization": f"Intake {created.json()['token']}"}
+    answers = {
+        "nome": "Outro nome respondido",
+        "telefone": "+55 11 98888-1502",
+        "endereco": "Endereço informado no link",
+        "email": "novo.email@example.test",
+    }
+    assert (
+        api_client.put(
+            "/api/v1/public/intake/answers",
+            headers=intake_headers,
+            json={"answers": answers},
+        ).status_code
+        == 204
+    )
+    assert api_client.post("/api/v1/public/intake/confirm", headers=intake_headers).status_code == 200
+    assert client.full_name == "Cliente Sintético"
+    assert client.phone == "+55 11 98888-1501"
+    assert client.address == "Endereço já cadastrado"
+    assert client.email == "novo.email@example.test"

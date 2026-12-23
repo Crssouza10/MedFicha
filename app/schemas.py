@@ -64,7 +64,7 @@ class IntakeView(BaseModel):
     title: str
     questionnaire_schema: dict[str, Any] = Field(alias="schema")
     status: str
-
+    answers: dict[str, Any] = Field(default_factory=dict)
 
 class AnswersRequest(BaseModel):
     answers: dict[str, Any] = Field(min_length=1, max_length=100)
@@ -86,6 +86,10 @@ class ClinicMembershipResponse(BaseModel):
 class ClientPayload(BaseModel):
     full_name: str = Field(min_length=1, max_length=160)
     phone: str | None = Field(default=None, max_length=32)
+    email: str | None = Field(default=None, max_length=320)
+    address: str | None = Field(default=None, max_length=240)
+    postal_code: str | None = Field(default=None, max_length=16)
+    city: str | None = Field(default=None, max_length=120)
     cpf: str | None = Field(default=None, max_length=14)
     birth_date: date | None = None
     gender: str | None = Field(default=None, max_length=40)
@@ -99,7 +103,7 @@ class ClientPayload(BaseModel):
             raise ValueError("Nome completo é obrigatório.")
         return value
 
-    @field_validator("phone", "cpf", "gender")
+    @field_validator("phone", "email", "address", "postal_code", "city", "cpf", "gender")
     @classmethod
     def normalize_optional_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -107,11 +111,22 @@ class ClientPayload(BaseModel):
         value = value.strip()
         return value or None
 
+    @field_validator("email")
+    @classmethod
+    def validate_client_email(cls, value: str | None) -> str | None:
+        if value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+            raise ValueError("Informe um e-mail válido.")
+        return value
+
 
 class ClientResponse(BaseModel):
     id: uuid.UUID
     full_name: str
     phone: str | None
+    email: str | None
+    address: str | None
+    postal_code: str | None
+    city: str | None
     cpf: str | None
     birth_date: date | None
     gender: str | None
@@ -201,42 +216,21 @@ class PublicProfessionalSummary(BaseModel):
 
 
 class PublicClientRegistrationPayload(BaseModel):
-    full_name: str = Field(min_length=2, max_length=160)
-    phone: str = Field(min_length=8, max_length=32)
-    birth_date: date | None = None
-    cpf: str | None = Field(default=None, max_length=14)
-    gender: str | None = Field(default=None, max_length=40)
+    answers: dict[str, Any] = Field(min_length=1, max_length=100)
     website: str = Field(default="", max_length=200)
-
-    @field_validator("full_name")
-    @classmethod
-    def normalize_public_name(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Nome completo é obrigatório.")
-        return value
-
-    @field_validator("phone")
-    @classmethod
-    def normalize_public_phone(cls, value: str) -> str:
-        value = value.strip()
-        digits = re.sub(r"\D", "", value)
-        if not 8 <= len(digits) <= 15:
-            raise ValueError("Informe um telefone válido.")
-        return value
-
-    @field_validator("cpf", "gender")
-    @classmethod
-    def normalize_public_optional_text(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        value = value.strip()
-        return value or None
 
 
 class PublicBookingFlowResponse(BaseModel):
     token: str
     expires_at: datetime
+
+
+class PublicQuestionnaireResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    questionnaire_version: int
+    title: str
+    questionnaire_schema: dict[str, Any] = Field(alias="schema")
 
 
 class PublicAvailabilityResponse(BaseModel):
