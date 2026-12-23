@@ -49,6 +49,16 @@ A voz deve começar como recurso de preenchimento assistido pelo navegador. A cl
 
 O envio de link por WhatsApp deve usar um provedor empresarial aprovado e credenciais guardadas fora do repositório. O texto da mensagem deve ser neutro, sem diagnóstico ou conteúdo de saúde. O link individual deve ser curto, expirar, poder ser revogado e usar HTTPS. Definir aviso, base legal e opt-in do canal junto à clínica, além de registrar envio/entrega sem guardar o conteúdo clínico na telemetria. Nenhum provedor ou envio está ativo neste candidato.
 
+## Integração funcional
+
+O frontend usa a API configurada em `window.MEDFICHA_API_BASE`. Se omitida, assume a origem da página ou `http://127.0.0.1:8000` ao abrir como arquivo local. O token bearer permanece apenas em memória. A conta escolhe um vínculo de clínica após autenticar e o servidor valida novamente o papel e o tenant em cada rota.
+
+Clientes e profissionais usam rotas CRUD por clínica. A edição do profissional grava expediente por dia na mesma transação do cadastro. Clientes e profissionais são inativados para conservar histórico. Agendamentos são criados por equipe autenticada, validados contra o expediente e protegidos por consulta preventiva e pelas exclusion constraints PostgreSQL existentes. Um conflito retorna HTTP 409.
+
+O formulário de anamnese é criado a partir do esquema imutável associado ao token. As respostas são enviadas somente após validação da API. O token fica no fragmento da URL e é retirado do histórico após leitura. O conteúdo clínico detalhado exige papel owner ou admin. A lista operacional visível para atendentes contém status, versão e nome, sem respostas.
+
+Os contratos completos e os papéis por rota estão em [api-contracts.md](api-contracts.md). A interface não ativa comunicação por WhatsApp, voz, Vercel ou Railway neste ciclo.
+
 
 ## Transporte e armazenamento
 

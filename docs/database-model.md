@@ -8,7 +8,7 @@ Todos os dados de negócio pertencem a uma clínica e usam clinic_id. A associa�
 | users | PK id, e-mail único normalizado, hash de senha e estado |
 | clinic_memberships | PK id, FK clinic_id e user_id, papel e unicidade do vínculo |
 | auth_sessions | PK id, FK user_id, hash único do token, expiração e revogação |
-| clients | PK id, FK clinic_id, nome, contato e identificadores opcionais |
+| clients | PK id, FK clinic_id, nome, contato, CPF, nascimento, gênero opcional e estado ativo |
 | professionals | PK id, FK clinic_id, vínculo opcional a uma membership da mesma clínica e dados profissionais |
 | work_days | PK id, FK clinic_id e professional_id, dia e intervalos |
 | questionnaire_versions | PK id, FK clinic_id, número, JSONB e estado de publicação |

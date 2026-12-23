@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import Identity, get_identity
-from app.models import AuditEvent, AuthSession, User
-from app.schemas import LoginRequest, LoginResponse, UserResponse
+from app.models import AuditEvent, AuthSession, Clinic, ClinicMembership, User
+from app.schemas import ClinicMembershipResponse, LoginRequest, LoginResponse, UserResponse
 from app.security import generate_session_token, hash_token, verify_password
 
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
@@ -48,6 +48,32 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
         expires_at=expires_at,
         user=UserResponse.model_validate(user),
     )
+
+
+@router.get("/memberships", response_model=list[ClinicMembershipResponse])
+def memberships(
+    identity: Identity = Depends(get_identity),
+    db: Session = Depends(get_db),
+) -> list[ClinicMembershipResponse]:
+    rows = db.execute(
+        select(ClinicMembership, Clinic)
+        .join(Clinic, Clinic.id == ClinicMembership.clinic_id)
+        .where(
+            ClinicMembership.user_id == identity.user.id,
+            ClinicMembership.is_active.is_(True),
+            Clinic.is_active.is_(True),
+        )
+        .order_by(Clinic.name)
+    ).all()
+    return [
+        ClinicMembershipResponse(
+            clinic_id=membership.clinic_id,
+            clinic_name=clinic.name,
+            timezone_name=clinic.timezone_name,
+            role=membership.role,
+        )
+        for membership, clinic in rows
+    ]
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

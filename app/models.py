@@ -119,6 +119,8 @@ class Client(Base):
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     cpf: Mapped[str | None] = mapped_column(String(14), nullable=True)
     birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    gender: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     observations: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 

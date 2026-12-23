@@ -7,6 +7,7 @@ from app.api import public_router, router
 from app.auth import router as auth_router
 from app.config import get_settings
 from app.database import get_db
+from app.functional_api import router as functional_router
 
 settings = get_settings()
 app = FastAPI(
@@ -23,6 +24,7 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(router)
+app.include_router(functional_router)
 app.include_router(public_router)
 
 

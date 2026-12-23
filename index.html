@@ -306,12 +306,12 @@
     </div>
   </div>
 </nav>
-<div class="prototype-warning" role="status">Protótipo visual sem conexão com a API. Não insira dados pessoais ou de saúde.</div>
+<div class="prototype-warning" role="status">Integração disponível para ambiente de desenvolvimento configurado. Não use dados reais neste ciclo.</div>
 
 <header class="hero">
   <div class="container">
     <h1><mark>MedFicha</mark> — protótipo da plataforma clínica</h1>
-    <p>Fundação técnica em desenvolvimento. Os fluxos clínicos ainda não estão conectados ao backend.</p>
+    <p>Interface integrada aos contratos da API de desenvolvimento, com autorização validada no servidor.</p>
     <div class="selos">
       <div>📋 Questionário versionado</div>
       <div>🗓️ Agenda em planejamento</div>
@@ -376,7 +376,7 @@
           <li class="ok">CRUD de profissionais com dias, horários e intervalo</li>
           <li class="ok">Ver e gerenciar todas as fichas anamnese</li>
           <li class="ok">Gerenciar todos os agendamentos</li>
-          <li class="ok">Enviar fichas via WhatsApp</li>
+          <li class="ok">Gerar link individual para canal aprovado</li>
         </ul>
       </div>
       <div class="acesso-card cliente reveal">
@@ -497,17 +497,17 @@
 <div class="modal-overlay" id="modal-login">
   <div class="modal" style="max-width:480px">
     <div class="modal-header">
-      <div><h2>🔐 Login — MedFicha</h2><p>Selecione seu perfil de acesso</p></div>
+      <div><h2>🔐 Login — MedFicha</h2><p>Acesso à clínica vinculada à sua conta</p></div>
       <button class="fechar" onclick="fecharModal('login')">✕</button>
     </div>
     <div class="modal-body">
       <div class="login-box">
         <div class="avatar">🧑‍💼</div>
-        <div class="login-campo"><label>👤 Usuário</label><input type="text" id="loginUser" placeholder="Digite seu usuário"></div>
+        <div class="login-campo"><label>✉️ E-mail</label><input type="email" id="loginUser" autocomplete="username" placeholder="seu@email.com"></div>
         <div class="login-campo"><label>🔑 Senha</label><input type="password" id="loginPass" placeholder="Digite sua senha"></div>
         <button class="btn btn-primary" style="width:100%;padding:15px" onclick="fazerLogin()">Entrar no Sistema</button>
-        <div class="login-hint">
-          🔒 A autenticação real será conectada à API após a revisão da fundação. Não use credenciais reais neste protótipo.
+        <div class="login-hint" id="loginError" role="status">
+          A sessão fica somente na memória desta página e expira conforme a configuração da API.
         </div>
       </div>
     </div>
@@ -518,21 +518,19 @@
 <div class="modal-overlay" id="modal-ficha-publica">
   <div class="modal" style="max-width:560px">
     <div class="modal-header verde">
-      <div><h2>📋 Ficha Cadastral</h2><p>Receba sua ficha de anamnese no seu WhatsApp</p></div>
+      <div><h2>📋 Ficha de Anamnese</h2><p>Link individual, com expiração e uso único</p></div>
       <button class="fechar" onclick="fecharModal('ficha-publica')">✕</button>
     </div>
     <div class="modal-body">
-      <div class="enviar-box">
-        <div class="icone-grande">🙋</div>
-        <h3>É você quem envia a ficha para si!</h3>
-        <p style="color:var(--cinza);margin-bottom:20px">Informe seu celular. O MedFicha gera sua ficha única para preencher <strong>por voz</strong>.</p>
-        <div class="input-group"><label>📱 Seu Telefone (WhatsApp)</label>
-          <input type="tel" id="telPublico" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
-        <button class="btn btn-success" style="width:100%;max-width:400px;padding:16px;font-size:1.05rem" onclick="gerarFichaPublica()">📲 Enviar Ficha para Mim</button>
-        <div class="sucesso-msg" id="msgPublica"><strong>✅ Sua ficha foi gerada!</strong>
-          <div class="link-ficha" id="linkPublica"></div>
-          <button class="btn btn-success" style="margin-top:12px;width:100%" onclick="backendUnavailable()">🎤 Começar a Preencher</button></div>
-      </div>
+      <div id="publicIntakeStatus" class="vazio-msg">Abra o link individual recebido da clínica para preencher sua ficha.</div>
+      <form id="publicIntakeForm" style="display:none" onsubmit="salvarAnamnesePublica(event)">
+        <div id="questionnaireFields"></div>
+        <div class="form-acoes">
+          <button type="submit" class="btn-salvar-prof">💾 Salvar respostas</button>
+          <button type="button" class="btn btn-success" onclick="confirmarAnamnesePublica()">✅ Confirmar ficha</button>
+        </div>
+        <p class="hint">As perguntas e a versão da ficha são definidas pela clínica.</p>
+      </form>
     </div>
   </div>
 </div>
@@ -541,7 +539,7 @@
 <div class="modal-overlay" id="modal-clientes">
   <div class="modal">
     <div class="modal-header">
-      <div><h2>📋 Cadastro do Cliente</h2><p>Nível 1 — Atendente | CRUD completo</p></div>
+      <div><h2>📋 Cadastro do Cliente</h2><p>Dados operacionais limitados à clínica selecionada</p></div>
       <button class="fechar" onclick="fecharModal('clientes')">✕</button>
     </div>
     <div class="modal-body">
@@ -580,7 +578,7 @@
     </div>
     <div class="modal-body">
       <span class="badge-leitura">🔒 Você visualiza apenas seus próprios dados. Para alterações, procure a recepção.</span>
-      <div class="vazio-msg">Nenhuma ficha está vinculada. A API ainda não está conectada.</div>
+      <div class="vazio-msg">A área de cliente não está habilitada nesta etapa.</div>
     </div>
   </div>
 </div>
@@ -589,18 +587,15 @@
 <div class="modal-overlay" id="modal-agendar-publico">
   <div class="modal">
     <div class="modal-header rosa">
-      <div><h2>🗓️ Agendar Avaliação</h2><p>Agendamento de demonstração, ainda sem conexão com a API</p></div>
+      <div><h2>🗓️ Agendar Avaliação</h2><p>Somente para cliente cadastrado e profissional ativo</p></div>
       <button class="fechar" onclick="fecharModal('agendar-publico')">✕</button>
     </div>
     <div class="modal-body">
       <div class="agendar-box">
         <h3>📅 Agende sua Consulta</h3>
-        <p class="sub">Você receberá a confirmação no seu WhatsApp.</p>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">1</span> Seus dados</div>
-          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px">
-            <div class="input-group" style="margin:0"><label>👤 Nome completo</label><input type="text" id="agNome" placeholder="Ex: Maria da Silva"></div>
-            <div class="input-group" style="margin:0"><label>📱 WhatsApp</label><input type="tel" id="agTel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
-          </div></div>
+        <p class="sub">Cadastro, expediente e disponibilidade são conferidos pela API da clínica.</p>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">1</span> Cliente cadastrado</div>
+          <div class="input-group" style="margin:0"><label>👤 Cliente</label><select id="agCliente"></select></div></div>
         <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">0</span> Tipo de consulta</div>
           <div class="tipos-consulta">
             <div class="tipo-card" onclick="selecionarTipo(this,'Avaliação')"><span class="ic">🩺</span><strong>Avaliação</strong><span>Primeira consulta</span></div>
@@ -632,23 +627,23 @@
 <div class="modal-overlay" id="modal-cadastro">
   <div class="modal">
     <div class="modal-header">
-      <div><h2>🧑‍💼 Painel do Atendente</h2><p>Nível 1 — acesso total</p></div>
+      <div><h2>🧑‍💼 Painel da Clínica</h2><p>Resumo operacional, com respostas clínicas restritas</p></div>
       <button class="fechar" onclick="fecharModal('cadastro')">✕</button>
     </div>
     <div class="modal-body">
       <div class="abas">
         <button class="aba ativa" onclick="trocarAba('cadastro','enviar',this)">📤 Criar Ficha</button>
-        <button class="aba" onclick="trocarAba('cadastro','recebidas',this)">📋 Fichas <span class="badge" id="badge-cadastro">3</span></button>
-        <button class="aba" onclick="trocarAba('cadastro','agendamentos',this)">🗓️ Agendamentos <span class="badge" id="badge-ag">2</span></button>
+        <button class="aba" onclick="trocarAba('cadastro','recebidas',this)">📋 Fichas <span class="badge" id="badge-cadastro">0</span></button>
+        <button class="aba" onclick="trocarAba('cadastro','agendamentos',this)">🗓️ Agendamentos <span class="badge" id="badge-ag">0</span></button>
       </div>
       <div class="conteudo-aba ativo" id="cadastro-enviar">
         <div class="enviar-box" style="background:linear-gradient(180deg,var(--azul-claro),#fff);border-color:var(--azul)">
           <div class="icone-grande">📤</div>
           <h3 style="color:var(--azul-escuro)">Criar Ficha para o Cliente</h3>
-          <div class="input-group"><label>📱 Telefone do Cliente</label>
-            <input type="tel" id="telefone-cad" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
-          <button class="btn btn-primary" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">📤 Enviar Ficha Anamnese</button>
-          <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Ficha criada!</strong>
+          <div class="input-group"><label>👤 Cliente cadastrado na clínica</label>
+            <select id="cliente-ficha"></select></div>
+          <button class="btn btn-primary" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">🔗 Criar link individual</button>
+          <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Link criado. Entregue por canal aprovado pela clínica.</strong>
             <div class="link-ficha" id="linkFicha-cad"></div>
             <button class="btn btn-success" style="margin-top:10px;width:100%" onclick="copiarLink()">📋 Copiar Link</button></div>
         </div>
@@ -656,7 +651,7 @@
       <div class="conteudo-aba" id="cadastro-recebidas">
         <div class="fichas-header"><h3>📋 Fichas Preenchidas</h3>
           <select class="filtro" id="filtro-cad" onchange="renderizarFichas()"><option value="todas">Todas</option>
-          <option value="preenchida">Preenchidas</option><option value="confirmada">Confirmadas</option></select></div>
+          <option value="sent">Enviadas</option><option value="in_progress">Em preenchimento</option><option value="confirmed">Confirmadas</option></select></div>
         <div id="listaFichas-cad"></div>
       </div>
       <div class="conteudo-aba" id="cadastro-agendamentos">
@@ -694,7 +689,9 @@
               <div class="dia-chip"><input type="checkbox" id="d_sex" value="SEX"><label for="d_sex">SEX</label></div>
               <div class="dia-chip"><input type="checkbox" id="d_sab" value="SÁB"><label for="d_sab">SÁB</label></div>
               <div class="dia-chip"><input type="checkbox" id="d_dom" value="DOM"><label for="d_dom">DOM</label></div>
-            </div></div>
+            </div>
+            <div id="profWorkdayDetails"></div>
+          </div></div>
           <div class="form-campo"><label>4️⃣ Horário de Trabalho</label>
             <div class="horario-pares"><input type="time" id="profHoraIni" value="08:00"><span>até</span><input type="time" id="profHoraFim" value="17:00"></div>
             <span class="hint">⏰ Expediente diário</span></div>
@@ -727,7 +724,7 @@
       </div>
       <div class="conteudo-aba ativo" id="agenda-cliente-ficha">
         <div class="agenda-box"><h3>📋 Ficha de Anamnese</h3>
-          <div class="vazio-msg">Nenhuma ficha está vinculada. A API ainda não está conectada.</div></div>
+          <div class="vazio-msg">A área de cliente não está habilitada nesta etapa.</div></div>
       </div>
       <div class="conteudo-aba" id="agenda-cliente-marcar">
         <div class="agenda-box"><h3>📅 Marcar Consulta</h3>
@@ -753,18 +750,15 @@
       <button class="fechar" onclick="fecharModal('agenda-profissional')">✕</button>
     </div>
     <div class="modal-body">
-      <div class="prof-agenda-box"><h3>📆 Semana de 22 a 28/12/2026</h3>
-        <div class="semana-grid">
-          <div class="dia-semana livre"><strong>SEG</strong><span>22</span></div>
-          <div class="dia-semana ocupado"><strong>TER</strong><span>23</span></div>
-          <div class="dia-semana livre"><strong>QUA</strong><span>24</span></div>
-          <div class="dia-semana ocupado"><strong>QUI</strong><span>25</span></div>
-          <div class="dia-semana livre"><strong>SEX</strong><span>26</span></div>
-          <div class="dia-semana livre"><strong>SÁB</strong><span>27</span></div>
-          <div class="dia-semana" style="background:#fee2e2;border:2px solid var(--vermelho)"><strong>DOM</strong><span>28</span></div>
+      <div class="prof-agenda-box">
+        <div class="form-grid">
+          <div class="form-campo"><label>👨‍⚕️ Profissional</label><select id="profAgendaSel" onchange="renderizarAgendaProfissional()"></select></div>
+          <div class="form-campo"><label>📅 Semana a partir de</label><input type="date" id="profAgendaData" onchange="renderizarAgendaProfissional()"></div>
         </div>
+        <h3 id="profAgendaTitulo">📆 Agenda da semana</h3>
+        <div class="semana-grid" id="profAgendaWeek"></div>
         <h4 style="color:var(--verde);margin:16px 0 10px">📋 Próximas Consultas</h4>
-        <div class="vazio-msg">Nenhum agendamento disponível no protótipo.</div>
+        <div id="profAgendaConsultas" class="vazio-msg">Carregando agenda autorizada…</div>
       </div>
     </div>
   </div>
@@ -773,7 +767,7 @@
 <div class="toast" id="toast"></div>
 
 <footer>
-  <p>© 2026 <strong>MedFicha</strong> • Protótipo visual • API em desenvolvimento</p>
+  <p>© 2026 <strong>MedFicha</strong> • Desenvolvimento • Não usar dados reais nesta etapa</p>
 </footer>
 
 <script>
@@ -1035,5 +1029,7 @@
 
   atualizarAcesso(); renderizarProfissionais();
 </script>
+<script src="frontend.js"></script>
+<script src="frontend.js"></script>
 </body>
 </html>
