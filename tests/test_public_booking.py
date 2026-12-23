@@ -5,8 +5,8 @@ import pytest
 from fastapi import HTTPException
 
 from app.models import Anamnesis, Appointment, Client, Professional, PublicBookingToken, QuestionnaireVersion, WorkDay
-from app.questionnaire import QUESTIONNAIRE_V1
 from app.public_rate_limit import PublicRateLimiter
+from app.questionnaire import QUESTIONNAIRE_V1
 from app.security import hash_token
 from tests.helpers import create_member
 

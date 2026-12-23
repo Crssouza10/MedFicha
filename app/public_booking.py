@@ -24,6 +24,7 @@ from app.models import (
     utc_now,
 )
 from app.public_rate_limit import public_rate_limiter
+from app.questionnaire import validate_answers
 from app.schemas import (
     AppointmentPayload,
     AppointmentResponse,
@@ -32,11 +33,10 @@ from app.schemas import (
     PublicBookingFlowResponse,
     PublicClientRegistrationPayload,
     PublicClinicSummary,
-    PublicQuestionnaireResponse,
     PublicProfessionalSummary,
+    PublicQuestionnaireResponse,
     WorkDayResponse,
 )
-from app.questionnaire import validate_answers
 from app.security import hash_token
 
 router = APIRouter(prefix="/api/v1/public", tags=["public clinic booking"])
