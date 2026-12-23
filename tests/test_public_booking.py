@@ -59,10 +59,10 @@ def synthetic_cpf(seed):
     if len(set(digits)) == 1:
         digits = "123456789"
     numbers = [int(character) for character in digits]
-    first = (sum(number * weight for number, weight in zip(numbers, range(10, 1, -1))) * 10) % 11
+    first = (sum(number * weight for number, weight in zip(numbers, range(10, 1, -1), strict=True)) * 10) % 11
     first = 0 if first == 10 else first
     numbers.append(first)
-    second = (sum(number * weight for number, weight in zip(numbers, range(11, 1, -1))) * 10) % 11
+    second = (sum(number * weight for number, weight in zip(numbers, range(11, 1, -1), strict=True)) * 10) % 11
     second = 0 if second == 10 else second
     result = digits + str(first) + str(second)
     return f"{result[:3]}.{result[3:6]}.{result[6:9]}-{result[9:]}"

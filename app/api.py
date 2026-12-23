@@ -11,8 +11,8 @@ from app.database import get_db
 from app.dependencies import Identity, get_identity, require_clinic_role
 from app.models import (
     Anamnesis,
-    AuthSession,
     AuditEvent,
+    AuthSession,
     Client,
     Clinic,
     ClinicMembership,

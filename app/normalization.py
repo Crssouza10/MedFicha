@@ -8,6 +8,8 @@ def _digits(value: str) -> str:
 def normalize_phone_br(value: str | None) -> str | None:
     if value is None or not value.strip():
         return None
+    if not re.fullmatch(r"\+?[0-9\s().-]+", value.strip()):
+        raise ValueError("Informe telefone celular com DDD e 11 dígitos.")
     digits = _digits(value)
     if digits.startswith("55") and len(digits) == 13:
         digits = digits[2:]
@@ -35,6 +37,8 @@ def is_valid_cpf(value: str) -> bool:
 def normalize_cpf(value: str | None) -> str | None:
     if value is None or not value.strip():
         return None
+    if not re.fullmatch(r"[0-9.\-\s]+", value.strip()):
+        raise ValueError("Informe um CPF válido com 11 dígitos.")
     digits = _digits(value)
     if not is_valid_cpf(digits):
         raise ValueError("Informe um CPF válido com 11 dígitos.")
@@ -44,6 +48,8 @@ def normalize_cpf(value: str | None) -> str | None:
 def normalize_postal_code(value: str | None) -> str | None:
     if value is None or not value.strip():
         return None
+    if not re.fullmatch(r"[0-9\-\s]+", value.strip()):
+        raise ValueError("Informe um CEP válido com 8 dígitos.")
     digits = _digits(value)
     if len(digits) != 8:
         raise ValueError("Informe um CEP válido com 8 dígitos.")

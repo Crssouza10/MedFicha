@@ -23,8 +23,8 @@ from app.models import (
     WorkDay,
     utc_now,
 )
-from app.questionnaire import clinic_today, normalize_personal_answers, validate_answers
 from app.public_rate_limit import public_rate_limiter
+from app.questionnaire import clinic_today, normalize_personal_answers, validate_answers
 from app.schemas import (
     AppointmentPayload,
     AppointmentResponse,

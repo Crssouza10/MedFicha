@@ -85,9 +85,15 @@ def test_personal_answer_validation_rejects_missing_and_invalid_fields():
     with pytest.raises(ValueError):
         normalize_phone_br("(11) 9999-1201")
     with pytest.raises(ValueError):
+        normalize_phone_br("(11) 9ABC-1201")
+    with pytest.raises(ValueError):
         normalize_cpf("123.456.789-00")
     with pytest.raises(ValueError):
+        normalize_cpf("abc123.456.789-09")
+    with pytest.raises(ValueError):
         normalize_postal_code("12345-67")
+    with pytest.raises(ValueError):
+        normalize_postal_code("abc01.000-000")
 
 
 def test_answer_validation_checks_question_type_and_unknown_fields():
