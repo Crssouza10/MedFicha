@@ -6,7 +6,7 @@ from fastapi import HTTPException
 
 from app.models import Anamnesis, Appointment, Client, Professional, PublicBookingToken, QuestionnaireVersion, WorkDay
 from app.public_rate_limit import PublicRateLimiter
-from app.questionnaire import QUESTIONNAIRE_V1
+from app.questionnaire import QUESTIONNAIRE_V1, clinic_today
 from app.security import hash_token
 from tests.helpers import create_member
 
@@ -54,14 +54,32 @@ def prepare_public_clinic(db_session, email="public-owner@example.test"):
     return clinic, owner, professional
 
 
+def synthetic_cpf(seed):
+    digits = "".join(character for character in str(seed) if character.isdigit())[-9:].rjust(9, "0")
+    if len(set(digits)) == 1:
+        digits = "123456789"
+    numbers = [int(character) for character in digits]
+    first = (sum(number * weight for number, weight in zip(numbers, range(10, 1, -1))) * 10) % 11
+    first = 0 if first == 10 else first
+    numbers.append(first)
+    second = (sum(number * weight for number, weight in zip(numbers, range(11, 1, -1))) * 10) % 11
+    second = 0 if second == 10 else second
+    result = digits + str(first) + str(second)
+    return f"{result[:3]}.{result[3:6]}.{result[6:9]}-{result[9:]}"
+
+
 def register_client(api_client, clinic_id, *, name, phone, cpf=None):
+    digits = "".join(character for character in phone if character.isdigit())
     answers = {
         "nome": name,
         "telefone": phone,
+        "endereco": "Rua Sintética, 100",
+        "email": f"cliente{digits[-4:]}@example.test",
+        "cpf": cpf or synthetic_cpf(phone),
+        "cep": "01000000",
+        "cidade": "Cidade Sintética",
         "data_nascimento": "1990-01-01",
     }
-    if cpf:
-        answers["cpf"] = cpf
     response = api_client.post(
         f"/api/v1/public/clinics/{clinic_id}/client-registration",
         json={"answers": answers},
@@ -92,6 +110,7 @@ def test_public_clinic_listing_is_opt_in_and_professionals_expose_minimum(
     )
     assert questionnaire.status_code == 200
     assert questionnaire.json()["questionnaire_version"] == 1
+    assert questionnaire.json()["clinic_date"] == clinic_today(public_clinic.timezone_name).isoformat()
     assert len(
         [
             question
@@ -265,12 +284,12 @@ def test_full_public_anamnesis_and_client_profile_commit_together(api_client, db
         db_session, email="full-anamnesis-public-owner@example.test"
     )
     answers = {
-        "data_ficha": "2026-12-23",
+        "data_ficha": "1900-01-01",
         "nome": "Cliente Anamnese Sintético Completo",
         "endereco": "Rua Sintética, 100",
         "telefone": "+55 11 98888-1201",
         "email": "cliente.sintetico@example.test",
-        "cpf": "123.456.789-00",
+        "cpf": "123.456.789-09",
         "cep": "01000-000",
         "cidade": "São Paulo",
         "data_nascimento": "1990-01-01",
@@ -326,13 +345,16 @@ def test_full_public_anamnesis_and_client_profile_commit_together(api_client, db
     anamnesis = db_session.query(Anamnesis).filter_by(clinic_id=clinic.id).one()
     assert client.full_name == answers["nome"]
     assert client.address == answers["endereco"]
-    assert client.phone == answers["telefone"]
+    assert client.phone == "+55(11)98888-1201"
     assert client.email == answers["email"]
-    assert client.cpf == "12345678900"
-    assert client.postal_code == answers["cep"]
+    assert client.cpf == "123.456.789-09"
+    assert client.postal_code == "01000-000"
     assert client.city == answers["cidade"]
     assert client.birth_date.isoformat() == answers["data_nascimento"]
-    assert anamnesis.answers_json == answers
+    assert anamnesis.answers_json["data_ficha"] == clinic_today(clinic.timezone_name).isoformat()
+    assert anamnesis.answers_json["telefone"] == client.phone
+    assert anamnesis.answers_json["cpf"] == client.cpf
+    assert anamnesis.answers_json["cep"] == client.postal_code
     assert anamnesis.client_id == client.id
     assert anamnesis.confirmed_at is not None
     assert db_session.query(PublicBookingToken).filter_by(client_id=client.id).count() == 1
@@ -360,7 +382,7 @@ def test_public_anamnesis_rejects_unknown_fields_and_duplicate_cpf(api_client, d
         clinic.id,
         name="Cliente CPF Sintético",
         phone="+55 11 98888-1302",
-        cpf="123.456.789-00",
+        cpf="123.456.789-09",
     )
     duplicate = api_client.post(
         f"/api/v1/public/clinics/{clinic.id}/client-registration",
@@ -368,7 +390,12 @@ def test_public_anamnesis_rejects_unknown_fields_and_duplicate_cpf(api_client, d
             "answers": {
                 "nome": "Outro Nome Sintético",
                 "telefone": "+55 11 98888-1303",
-                "cpf": "12345678900",
+                "cpf": "12345678909",
+                "endereco": "Rua Sintética, 200",
+                "email": "outro.sintetico@example.test",
+                "cep": "01000000",
+                "cidade": "Cidade Sintética",
+                "data_nascimento": "1991-01-01",
             }
         },
     )

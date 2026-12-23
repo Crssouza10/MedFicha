@@ -2,7 +2,7 @@ import os
 from datetime import time
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -16,7 +16,7 @@ from app.models import (
     User,
     WorkDay,
 )
-from app.questionnaire import QUESTIONNAIRE_V1
+from app.questionnaire import QUESTIONNAIRE_V2
 from app.security import hash_password
 
 
@@ -27,6 +27,9 @@ def ensure_synthetic_records(
     admin_email: str,
     admin_name: str,
     admin_password: str,
+    attendant_email: str | None = None,
+    attendant_name: str | None = None,
+    attendant_password: str | None = None,
 ) -> tuple[UUID, UUID, UUID, UUID]:
     normalized_email = admin_email.strip().lower()
     clinic = db.scalar(select(Clinic).where(Clinic.name == clinic_name))
@@ -66,21 +69,23 @@ def ensure_synthetic_records(
     questionnaire = db.scalar(
         select(QuestionnaireVersion).where(
             QuestionnaireVersion.clinic_id == clinic.id,
-            QuestionnaireVersion.version == 1,
+            QuestionnaireVersion.version == 2,
         )
     )
     if questionnaire is None:
         questionnaire = QuestionnaireVersion(
             clinic_id=clinic.id,
-            version=1,
-            title=QUESTIONNAIRE_V1["title"],
-            schema_json=QUESTIONNAIRE_V1,
+            version=2,
+            title=QUESTIONNAIRE_V2["title"],
+            schema_json=QUESTIONNAIRE_V2,
             is_published=True,
         )
         db.add(questionnaire)
     else:
-        questionnaire.title = QUESTIONNAIRE_V1["title"]
-        questionnaire.schema_json = QUESTIONNAIRE_V1
+        if questionnaire.schema_json != QUESTIONNAIRE_V2:
+            raise ValueError(
+                "Published questionnaire versions are immutable. Create a new version for schema changes."
+            )
         questionnaire.is_published = True
 
     client_name = "Cliente Sintético 001"
@@ -140,7 +145,63 @@ def ensure_synthetic_records(
                 )
             )
 
+    if any((attendant_email, attendant_name, attendant_password)):
+        if not all((attendant_email, attendant_name, attendant_password)):
+            raise ValueError("All synthetic attendant credential fields must be set together.")
+        normalized_attendant_email = attendant_email.strip().lower()
+        if not normalized_attendant_email.endswith(("@example.test", "@medficha.test")):
+            raise ValueError("Synthetic attendant email must use a reserved test domain.")
+        attendant = db.scalar(select(User).where(User.email == normalized_attendant_email))
+        if attendant is None:
+            attendant = User(
+                email=normalized_attendant_email,
+                full_name=attendant_name.strip(),
+                password_hash=hash_password(attendant_password),
+            )
+            db.add(attendant)
+            db.flush()
+        memberships = list(
+            db.scalars(select(ClinicMembership).where(ClinicMembership.user_id == attendant.id))
+        )
+        if memberships and any(
+            item.clinic_id != clinic.id or item.role != "attendant" for item in memberships
+        ):
+            raise ValueError("The synthetic attendant account is already assigned a different role.")
+        membership = next((item for item in memberships if item.clinic_id == clinic.id), None)
+        if membership is None:
+            db.add(ClinicMembership(clinic_id=clinic.id, user_id=attendant.id, role="attendant"))
+        else:
+            membership.is_active = True
+
+    total_clients = db.scalar(
+        select(func.count()).select_from(Client).where(Client.clinic_id == clinic.id)
+    ) or 0
+    marked_synthetic = db.scalar(
+        select(func.count())
+        .select_from(Client)
+        .where(
+            Client.clinic_id == clinic.id,
+            (Client.full_name.ilike("Cliente Sintético%"))
+            | (Client.full_name.ilike("Teste Sintético%"))
+            | (Client.observations.ilike("%sintético%")),
+        )
+    ) or 0
+    attendant_count = db.scalar(
+        select(func.count())
+        .select_from(ClinicMembership)
+        .where(
+            ClinicMembership.clinic_id == clinic.id,
+            ClinicMembership.role == "attendant",
+            ClinicMembership.is_active.is_(True),
+        )
+    ) or 0
+
     db.commit()
+    print(
+        "DEV_RECORD_SCREEN "
+        f"total_clients={total_clients} marked_synthetic={marked_synthetic} "
+        f"unverified={total_clients - marked_synthetic} active_attendants={attendant_count}"
+    )
     return clinic.id, admin.id, client.id, professional.id
 
 
@@ -156,6 +217,11 @@ def main() -> None:
         "MEDFICHA_DEV_ADMIN_NAME": os.environ.get("MEDFICHA_DEV_ADMIN_NAME", ""),
         "MEDFICHA_DEV_ADMIN_PASSWORD": os.environ.get("MEDFICHA_DEV_ADMIN_PASSWORD", ""),
     }
+    attendant_values = {
+        "MEDFICHA_DEV_ATTENDANT_EMAIL": os.environ.get("MEDFICHA_DEV_ATTENDANT_EMAIL", ""),
+        "MEDFICHA_DEV_ATTENDANT_NAME": os.environ.get("MEDFICHA_DEV_ATTENDANT_NAME", ""),
+        "MEDFICHA_DEV_ATTENDANT_PASSWORD": os.environ.get("MEDFICHA_DEV_ATTENDANT_PASSWORD", ""),
+    }
     if not seed_enabled:
         if any(values.values()):
             raise SystemExit("Synthetic seed variables are set while MEDFICHA_SEED_SYNTHETIC_DATA is disabled.")
@@ -165,22 +231,28 @@ def main() -> None:
         raise SystemExit("The enabled synthetic seed requires all MEDFICHA_DEV_* values.")
     if len(values["MEDFICHA_DEV_ADMIN_PASSWORD"]) < 12:
         raise SystemExit("The synthetic development admin password must be at least 12 characters.")
+    if any(attendant_values.values()) and not all(value.strip() for value in attendant_values.values()):
+        raise SystemExit("The optional synthetic attendant requires all MEDFICHA_DEV_ATTENDANT_* values.")
+    if attendant_values["MEDFICHA_DEV_ATTENDANT_PASSWORD"] and len(
+        attendant_values["MEDFICHA_DEV_ATTENDANT_PASSWORD"]
+    ) < 20:
+        raise SystemExit("The synthetic attendant password must be at least 20 characters.")
 
     factory = get_session_factory()
     if factory is None:
         raise SystemExit("DATABASE_URL is required for the synthetic development seed.")
     with factory() as db:
-        clinic_id, user_id, client_id, professional_id = ensure_synthetic_records(
+        ensure_synthetic_records(
             db,
             clinic_name=values["MEDFICHA_DEV_CLINIC_NAME"].strip(),
             admin_email=values["MEDFICHA_DEV_ADMIN_EMAIL"],
             admin_name=values["MEDFICHA_DEV_ADMIN_NAME"].strip(),
             admin_password=values["MEDFICHA_DEV_ADMIN_PASSWORD"],
+            attendant_email=attendant_values["MEDFICHA_DEV_ATTENDANT_EMAIL"] or None,
+            attendant_name=attendant_values["MEDFICHA_DEV_ATTENDANT_NAME"] or None,
+            attendant_password=attendant_values["MEDFICHA_DEV_ATTENDANT_PASSWORD"] or None,
         )
-    print(
-        "Synthetic development data ensured. "
-        f"Clinic {clinic_id}, admin {user_id}, client {client_id}, professional {professional_id}."
-    )
+    print("Synthetic development data ensured.")
 
 
 if __name__ == "__main__":

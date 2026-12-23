@@ -1,7 +1,10 @@
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.orm import Session
 
-from app.models import AuditEvent, User
-from app.security import hash_password
+from app import api as api_module
+from app.models import AuditEvent, AuthSession, PasswordResetToken, User
+from app.security import hash_password, hash_token, verify_password
 
 
 def test_login_me_and_logout_revoke_session(api_client, db_session: Session):
@@ -55,3 +58,57 @@ def test_invalid_email_is_rejected(api_client):
         json={"email": "not-an-email", "password": "some-password"},
     )
     assert response.status_code == 422
+
+
+def test_password_reset_request_is_generic_and_token_is_single_use(api_client, db_session, monkeypatch):
+    user = User(
+        email="reset-owner@example.test",
+        full_name="Usuário Sintético",
+        password_hash=hash_password("original-synthetic-password"),
+    )
+    db_session.add(user)
+    db_session.flush()
+    session = AuthSession(
+        user_id=user.id,
+        token_hash=hash_token("existing-session-token"),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+    )
+    db_session.add(session)
+    db_session.commit()
+
+    delivered = []
+    monkeypatch.setattr(api_module, "send_password_reset_email", lambda email, token: delivered.append((email, token)))
+    known = api_client.post(
+        "/api/v1/auth/password-reset/request", json={"email": "RESET-OWNER@example.test"}
+    )
+    unknown = api_client.post(
+        "/api/v1/auth/password-reset/request", json={"email": "missing@example.test"}
+    )
+    assert known.status_code == 200
+    assert known.json() == unknown.json()
+    assert len(delivered) == 1
+
+    raw_token = delivered[0][1]
+    assert raw_token not in known.text
+    stored = db_session.query(PasswordResetToken).one()
+    assert stored.token_hash == hash_token(raw_token)
+    assert stored.token_hash != raw_token
+    expiry = stored.expires_at
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
+    assert now + timedelta(minutes=19) <= expiry <= now + timedelta(minutes=21)
+
+    confirmed = api_client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": raw_token, "new_password": "new-synthetic-password-2026"},
+    )
+    assert confirmed.status_code == 200
+    assert verify_password("new-synthetic-password-2026", user.password_hash)
+    assert session.revoked_at is not None
+    assert stored.used_at is not None
+    replay = api_client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": raw_token, "new_password": "another-synthetic-password-2026"},
+    )
+    assert replay.status_code == 400

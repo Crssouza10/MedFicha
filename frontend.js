@@ -1,16 +1,22 @@
 (function () {
   const apiBase = String(window.MEDFICHA_API_BASE || (location.protocol === "file:" ? "http://127.0.0.1:8000" : location.origin)).replace(/\/$/, "");
   let token = null, user = null, clinicList = [], clinic = null, role = null;
-  let clients = [], professionals = [], appointments = [], anamneses = [], intakeToken = null, intakeSchema = null;
+  let clients = [], clientSearchResults = [], clientSearchTerm = "", professionals = [], appointments = [], anamneses = [], intakeToken = null, intakeSchema = null;
   let publicClinics = [], publicProfessionals = [], publicClinicId = null, publicBookingToken = null, publicClientName = null, publicRegistrationReview = false;
   let publicQuestionnaire = null, publicQuestionnaireClinicId = null;
+  let passwordResetToken = null;
   let publicAppointment = {professionalId:null,startTime:null};
 
   const labels = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"];
+  const personalRequiredIds = new Set(["data_ficha","nome","endereco","telefone","email","cpf","cep","cidade","data_nascimento"]);
   const clinicPath = () => clinic ? "/api/v1/clinics/" + clinic.clinic_id : "";
   const dateLabel = value => { const p=String(value||"").slice(0,10).split("-"); return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:"—"; };
   const esc = value => String(value == null ? "" : value).replace(/[&<>\"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const toast = (message, type) => { const node = document.getElementById("toast"); node.textContent = message; node.className = "toast ativo" + (type ? " " + type : ""); setTimeout(() => node.classList.remove("ativo"), 3500); };
+  function formatPhone(value){let digits=String(value||"").replace(/\D/g,"");if(digits.startsWith("55")&&digits.length===13)digits=digits.slice(2);digits=digits.slice(0,11);if(!digits)return"";const ddd=digits.slice(0,2),number=digits.slice(2);return "+55("+ddd+")"+number.slice(0,5)+(number.length>5?"-"+number.slice(5):"");}
+  function formatCpf(value){const digits=String(value||"").replace(/\D/g,"").slice(0,11);if(digits.length<=3)return digits;if(digits.length<=6)return digits.slice(0,3)+"."+digits.slice(3);if(digits.length<=9)return digits.slice(0,3)+"."+digits.slice(3,6)+"."+digits.slice(6);return digits.slice(0,3)+"."+digits.slice(3,6)+"."+digits.slice(6,9)+"-"+digits.slice(9);}
+  function formatCep(value){const digits=String(value||"").replace(/\D/g,"").slice(0,8);return digits.length>5?digits.slice(0,5)+"-"+digits.slice(5):digits;}
+  function applyInputMask(input, formatter){if(!input)return;input.value=formatter(input.value);input.addEventListener("input",()=>{const start=input.selectionStart;const before=input.value;input.value=formatter(before);if(start!==null&&input.setSelectionRange)input.setSelectionRange(Math.min(input.value.length,start),Math.min(input.value.length,start));});}
   async function request(path, options) {
     const config = Object.assign({method:"GET"}, options || {}), headers = new Headers(config.headers || {});
     if (token) headers.set("Authorization", "Bearer " + token);
@@ -89,25 +95,29 @@
     ["agCliente","cliente-ficha"].forEach(id=>{const select=document.getElementById(id);if(!select)return;const prior=select.value;select.innerHTML='<option value="">Selecione um cliente</option>'+clients.filter(c=>c.is_active).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name)+"</option>").join("");if(clients.some(c=>c.id===prior&&c.is_active))select.value=prior;});
   }
   function renderClients() {
-    const body=document.getElementById("tabelaCli");if(!body)return;document.getElementById("contadorCli").textContent=String(clients.length);
-    body.innerHTML=clients.length?clients.map(c=>'<tr><td class="cel-nome">👤 '+esc(c.full_name)+'</td><td>'+esc(c.phone||"—")+'</td><td>'+esc(dateLabel(c.birth_date))+'</td><td>'+esc(c.cpf||"—")+'</td><td>'+esc(c.gender||"—")+'</td><td>'+(c.is_active?'<button class="btn-editar" onclick="editarCliente(\''+esc(c.id)+'\')">Editar</button> <button class="btn-excluir" onclick="excluirCliente(\''+esc(c.id)+'\')">Inativar</button>':"Inativo")+'</td></tr>').join(""):'<tr><td colspan="6"><div class="vazio-msg">Nenhum cliente cadastrado.</div></td></tr>';
+    const body=document.getElementById("tabelaCli");if(!body)return;document.getElementById("contadorCli").textContent=String(clientSearchTerm?clientSearchResults.length:0);
+    body.innerHTML=clientSearchTerm&&clientSearchResults.length?clientSearchResults.map(c=>'<tr><td class="cel-nome">👤 '+esc(c.full_name)+'</td><td>'+esc(c.phone||"—")+'</td><td>'+esc(dateLabel(c.birth_date))+'</td><td>'+esc(c.cpf||"—")+'</td><td>'+esc(c.gender||"—")+'</td><td>'+(c.is_active?'<button class="btn-editar" onclick="editarCliente(\''+esc(c.id)+'\')">Editar</button> <button class="btn-excluir" onclick="excluirCliente(\''+esc(c.id)+'\')">Inativar</button>':"Inativo")+'</td></tr>').join(""):clientSearchTerm?'<tr><td colspan="6"><div class="vazio-msg">Nenhum cliente corresponde a esta pesquisa.</div></td></tr>':'<tr><td colspan="6"><div class="vazio-msg">Pesquise por nome, CPF ou telefone para ver resultados.</div></td></tr>';
   }
-  function newClient() { ["cliId","cliNome","cliTel","cliEmail","cliEndereco","cliCep","cliCidade","cliNasc","cliCpf"].forEach(id=>document.getElementById(id).value="");document.getElementById("cliGenero").value="";document.getElementById("formCliTitulo").textContent="➕ Cadastrar Novo Cliente";document.getElementById("formCli").classList.add("ativo"); }
-  function editClient(id) { const c=clients.find(x=>x.id===id);if(!c)return;document.getElementById("formCli").classList.add("ativo");document.getElementById("formCliTitulo").textContent="✏️ Editar Cliente";document.getElementById("cliId").value=c.id;document.getElementById("cliNome").value=c.full_name||"";document.getElementById("cliTel").value=c.phone||"";document.getElementById("cliEmail").value=c.email||"";document.getElementById("cliEndereco").value=c.address||"";document.getElementById("cliCep").value=c.postal_code||"";document.getElementById("cliCidade").value=c.city||"";document.getElementById("cliNasc").value=c.birth_date||"";document.getElementById("cliCpf").value=c.cpf||"";document.getElementById("cliGenero").value=c.gender||""; }
+  function clearClientForm(){["cliId","cliNome","cliTel","cliEmail","cliEndereco","cliCep","cliCidade","cliNasc","cliCpf"].forEach(id=>{const node=document.getElementById(id);if(node)node.value="";});const gender=document.getElementById("cliGenero"),cepStatus=document.getElementById("cliCepStatus");if(gender)gender.value="";if(cepStatus)cepStatus.textContent="";}
+  function clearClientSearch(){const input=document.getElementById("clienteBusca");if(input)input.value="";clientSearchTerm="";clientSearchResults=[];clearClientForm();document.getElementById("formCli").classList.remove("ativo");renderClients();}
+  function resetClientModule(){clearClientSearch();}
+  function newClient() { clearClientSearch();document.getElementById("formCliTitulo").textContent="➕ Cadastrar Novo Cliente";document.getElementById("formCli").classList.add("ativo");document.getElementById("cliNome").focus(); }
+  function editClient(id) { const c=clientSearchResults.find(x=>x.id===id);if(!c)return;document.getElementById("formCli").classList.add("ativo");document.getElementById("formCliTitulo").textContent="✏️ Editar Cliente";document.getElementById("cliId").value=c.id;document.getElementById("cliNome").value=c.full_name||"";document.getElementById("cliTel").value=formatPhone(c.phone||"");document.getElementById("cliEmail").value=c.email||"";document.getElementById("cliEndereco").value=c.address||"";document.getElementById("cliCep").value=formatCep(c.postal_code||"");document.getElementById("cliCidade").value=c.city||"";document.getElementById("cliNasc").value=c.birth_date||"";document.getElementById("cliCpf").value=formatCpf(c.cpf||"");document.getElementById("cliGenero").value=c.gender||""; }
   async function saveClient() {
     const id=document.getElementById("cliId").value, body={full_name:document.getElementById("cliNome").value.trim(),phone:document.getElementById("cliTel").value.trim()||null,email:document.getElementById("cliEmail").value.trim()||null,address:document.getElementById("cliEndereco").value.trim()||null,postal_code:document.getElementById("cliCep").value.trim()||null,city:document.getElementById("cliCidade").value.trim()||null,birth_date:document.getElementById("cliNasc").value||null,cpf:document.getElementById("cliCpf").value.trim()||null,gender:document.getElementById("cliGenero").value||null,is_active:true};
-    try{await request(clinicPath()+"/clients"+(id?"/"+id:""),{method:id?"PUT":"POST",body:body});await loadData();document.getElementById("formCli").classList.remove("ativo");toast("Cliente salvo.","azul");}catch(e){toast(e.message,"vermelho");}
+    try{await request(clinicPath()+"/clients"+(id?"/"+id:""),{method:id?"PUT":"POST",body:body});await loadData();resetClientModule();toast("Cliente salvo.","azul");}catch(e){toast(e.message,"vermelho");}
   }
   async function searchClients() {
     if(!clinic)return;
-    const term=document.getElementById("clienteBusca").value.trim(),query=term?"?search="+encodeURIComponent(term):"";
-    try{clients=await request(clinicPath()+"/clients"+query);fillClients();renderClients();}catch(e){toast(e.message,"vermelho");}
+    const term=document.getElementById("clienteBusca").value.trim();
+    if(!term){clearClientSearch();return;}
+    clientSearchTerm=term;clientSearchResults=[];renderClients();
+    try{const results=await request(clinicPath()+"/clients?search="+encodeURIComponent(term));if(document.getElementById("clienteBusca").value.trim()===term){clientSearchResults=results||[];renderClients();}}catch(e){toast(e.message,"vermelho");}
   }
   function openIntakeSender(){window.fecharModal("clientes");window.abrirModal("cadastro");const tab=document.querySelector("#modal-cadastro .abas .aba");if(tab)tab.click();}
   function openManualClient(){newClient();}
-  async function editSearchedClient(){const term=document.getElementById("clienteBusca").value.trim();if(!term){document.getElementById("clienteBusca").focus();toast("Pesquise nome, CPF ou telefone para selecionar o cliente.","azul");return;}await searchClients();if(clients.length===1&&clients[0].is_active)editClient(clients[0].id);else toast("Selecione o cliente correto na lista de resultados.","azul");}
-  async function focusClientSearch(){const input=document.getElementById("clienteBusca");input.focus();if(input.value.trim())await searchClients();}
-  async function deactivateClient(id) { if(!confirm("Inativar este cliente? O histórico será preservado."))return;try{await request(clinicPath()+"/clients/"+id,{method:"DELETE"});await loadData();}catch(e){toast(e.message,"vermelho");} }
+  function focusClientSearch(){document.getElementById("clienteBusca").focus();}
+  async function deactivateClient(id) { if(!confirm("Inativar este cadastro? O cliente ficará indisponível para novos agendamentos. Histórico e fichas serão preservados, sem exclusão física."))return;try{await request(clinicPath()+"/clients/"+id,{method:"DELETE"});await loadData();resetClientModule();toast("Cadastro inativado. O histórico foi preservado.","azul");}catch(e){toast(e.message,"vermelho");} }
   function workString(p){return(p.work_days||[]).map(d=>labels[d.weekday]+" "+String(d.work_start).slice(0,5)+"–"+String(d.work_end).slice(0,5)).join(", ")||"Sem expediente";}
   function renderProfessionals() {
     const table=document.getElementById("tabelaProf");if(table){document.getElementById("contadorProf").textContent=String(professionals.length);table.innerHTML=professionals.length?professionals.map(p=>'<tr><td>'+esc(p.full_name)+'</td><td>'+esc(p.phone||"—")+'</td><td>'+(p.work_days||[]).map(d=>'<span class="mini-dia">'+esc(labels[d.weekday])+'</span>').join("")+'</td><td>'+esc(workString(p))+'</td><td>'+esc((p.work_days||[]).filter(d=>d.break_start).map(d=>String(d.break_start).slice(0,5)+"–"+String(d.break_end).slice(0,5)).join(", ")||"—")+'</td><td>'+(p.is_active&&role==="owner"||p.is_active&&role==="admin"?'<button class="btn-editar" onclick="editarProfissional(\''+esc(p.id)+'\')">Editar</button> <button class="btn-excluir" onclick="excluirProfissional(\''+esc(p.id)+'\')">Inativar</button>':p.is_active?"Ativo":"Inativo")+'</td></tr>').join(""):'<tr><td colspan="6"><div class="vazio-msg">Nenhum profissional cadastrado.</div></td></tr>';}
@@ -145,11 +155,11 @@
   async function viewAnamnesis(id){try{const value=await request(clinicPath()+"/anamneses/"+id),map={};(value.questionnaire_schema.sections||[]).forEach(s=>(s.questions||[]).forEach(q=>map[q.id]=q.text));const rows=Object.keys(value.answers||{}).map(k=>"<p><strong>"+esc(map[k]||k)+"</strong><br>"+esc(value.answers[k])+"</p>").join("");document.getElementById("ficha-detail-"+id).innerHTML='<div class="ficha-dados" style="display:block">'+(rows||"Sem respostas")+"</div>";}catch(e){toast(e.message,"vermelho");}}
   async function createIntakeLink(){const clientId=document.getElementById("cliente-ficha").value;if(!clientId){toast("Selecione um cliente.","vermelho");return;}try{const result=await request(clinicPath()+"/intake-links",{method:"POST",body:{client_id:clientId,expires_in_hours:24}}),base=window.MEDFICHA_PUBLIC_BASE||location.href.split("#")[0];document.getElementById("linkFicha-cad").textContent=base+"#intake="+encodeURIComponent(result.token);document.getElementById("msgSucesso-cad").classList.add("ativo");toast("Link criado. Nenhum provedor externo foi acionado.","azul");}catch(e){toast(e.message,"vermelho");}}
   async function copyLink(){try{await navigator.clipboard.writeText(document.getElementById("linkFicha-cad").textContent);toast("Link copiado.","azul");}catch(_){toast("Área de transferência indisponível.","vermelho");}}
-  function renderQuestionnaire(schema, hostId, requireIdentity) {
+  function renderQuestionnaire(schema, hostId, clinicDate) {
     const host=document.getElementById(hostId);if(!host)return;
     host.innerHTML="";
     const longText=new Set(["endereco","motivo_internacao","medicacoes","alergias_quais","outras_doencas_quais","observacoes"]);
-    const maxLengths={nome:160,telefone:32,email:320,endereco:240,cep:16,cidade:120,cpf:14};
+    const maxLengths={nome:160,telefone:18,email:320,endereco:240,cep:9,cidade:120,cpf:14};
     (schema.sections||[]).forEach(section=>{
       const block=document.createElement("section");block.className="questionnaire-section";
       const title=document.createElement("h3");title.textContent=section.title;block.appendChild(title);
@@ -158,16 +168,20 @@
         const group=document.createElement("div"),label=document.createElement("label");
         const tag=q.type==="yes_no"?"select":longText.has(q.id)?"textarea":"input";
         const input=document.createElement(tag);group.className="form-campo";
-        label.textContent=q.text+(requireIdentity&&["nome","telefone"].includes(q.id)?" *":"");
+        const required=personalRequiredIds.has(q.id);label.textContent=q.text+(required?" *":"");
         label.htmlFor="q-"+q.id;group.appendChild(label);
         if(q.type==="yes_no"){input.innerHTML='<option value="">Selecione</option><option value="true">Sim</option><option value="false">Não</option>';}
         else if(tag==="input"){input.type=q.type==="date"?"date":q.type==="email"?"email":q.type==="phone"?"tel":"text";}
         input.id="q-"+q.id;input.dataset.questionId=q.id;input.dataset.questionType=q.type;
         input.style.cssText="width:100%;padding:12px;border:2px solid #cbd5e1;border-radius:10px";
         if(maxLengths[q.id])input.maxLength=maxLengths[q.id];
-        if(requireIdentity&&["nome","telefone"].includes(q.id))input.required=true;
+        if(required&&q.id!=="data_ficha")input.required=true;
         if(q.id==="telefone")input.autocomplete="tel";
         if(q.id==="nome")input.autocomplete="name";
+        if(q.id==="telefone"){input.placeholder="+55(DD)99999-9999";applyInputMask(input,formatPhone);}
+        if(q.id==="cpf"){input.placeholder="999.999.999-99";applyInputMask(input,formatCpf);}
+        if(q.id==="cep"){input.placeholder="99999-999";applyInputMask(input,formatCep);}
+        if(q.id==="data_ficha"){input.value=clinicDate||"";input.disabled=true;input.setAttribute("aria-readonly","true");group.dataset.automatic="true";}
         group.appendChild(input);
         grid.appendChild(group);
       });
@@ -177,17 +191,37 @@
   function collectAnswers(hostId){
     const values={};
     document.querySelectorAll("#"+hostId+" [data-question-id]").forEach(input=>{
-      if(input.value!=="")values[input.dataset.questionId]=input.dataset.questionType==="yes_no"?input.value==="true":input.value;
+      const value=input.value.trim();
+      values[input.dataset.questionId]=value===""?null:input.dataset.questionType==="yes_no"?value==="true":value;
     });
     return values;
   }
-  function answerLabel(value){return value===true?"Sim":value===false?"Não":String(value);}
+  function answerLabel(value){return value===true?"Sim":value===false?"Não":value==null||value===""?"Não informado":String(value);}
+  function fillQuestionAnswer(input,value){if(!input)return;const id=input.dataset.questionId;input.value=value==null?"":id==="telefone"?formatPhone(value):id==="cpf"?formatCpf(value):id==="cep"?formatCep(value):String(value);}
+  function showQuestionReview(hostId,schema,containerId,onCorrect){
+    const host=document.getElementById(hostId),container=document.getElementById(containerId),answers=collectAnswers(hostId);if(!host||!container)return;
+    container.innerHTML="";
+    (schema.sections||[]).forEach(section=>{
+      const heading=document.createElement("h4");heading.textContent=section.title;container.appendChild(heading);
+      (section.questions||[]).forEach(question=>{
+        const row=document.createElement("div");row.className="review-answer-row";
+        const details=document.createElement("div"),label=document.createElement("strong"),value=document.createElement("span");
+        label.textContent=question.text;value.textContent=answerLabel(answers[question.id]);details.append(label,value);row.appendChild(details);
+        const action=document.createElement("button");action.type="button";action.className="review-correct";
+        action.textContent=question.id==="data_ficha"?"Data automática":"Corrigir";
+        action.disabled=question.id==="data_ficha";action.setAttribute("aria-label",action.disabled?"Data preenchida automaticamente":"Corrigir "+question.text);
+        if(!action.disabled)action.addEventListener("click",()=>onCorrect(question.id));
+        row.appendChild(action);container.appendChild(row);
+      });
+    });
+  }
+  function focusQuestion(hostId,questionId){const input=document.querySelector("#"+hostId+' [data-question-id="'+CSS.escape(questionId)+'"]');if(input){input.scrollIntoView({behavior:"smooth",block:"center"});input.focus();}}
   async function loadPublicQuestionnaire(){
     if(!publicClinicId)return;
     const response=await publicRequest("/api/v1/public/clinics/"+encodeURIComponent(publicClinicId)+"/questionnaire");
     publicQuestionnaire=response;publicQuestionnaireClinicId=publicClinicId;
     document.getElementById("publicQuestionnaireVersion").textContent=response.title+" · versão "+response.questionnaire_version;
-    renderQuestionnaire(response.schema,"publicQuestionnaireFields",true);
+    renderQuestionnaire(response.schema,"publicQuestionnaireFields",response.clinic_date);
   }
   async function loadPublicClinics() {
     publicClinics=await publicRequest("/api/v1/public/clinics");
@@ -223,15 +257,12 @@
     const error=document.getElementById("publicRegistrationError");error.textContent="";
     if(!publicClinicId){error.textContent="Selecione a clínica destinatária.";return;}
     if(!publicQuestionnaire||publicQuestionnaireClinicId!==publicClinicId){error.textContent="A ficha da clínica ainda não foi carregada.";return;}
+    const form=document.getElementById("publicClientRegistrationForm");
+    if(!form.reportValidity())return;
     const answers=collectAnswers("publicQuestionnaireFields");
     const fullName=String(answers.nome||"").trim(),phone=String(answers.telefone||"").trim();
-    if(fullName.length<2||!phone){error.textContent="Informe nome e telefone para concluir o cadastro.";return;}
     if(!publicRegistrationReview){
-      const clinic=publicClinics.find(item=>item.id===publicClinicId),labelsById={};
-      (publicQuestionnaire.schema.sections||[]).forEach(section=>(section.questions||[]).forEach(q=>labelsById[q.id]=q.text));
-      const lines=["Clínica: "+(clinic?.name||"")];
-      Object.keys(answers).forEach(key=>lines.push((labelsById[key]||key)+": "+answerLabel(answers[key])));
-      document.getElementById("publicClientReviewSummary").textContent=lines.join("\n");
+      showQuestionReview("publicQuestionnaireFields",publicQuestionnaire.schema,"publicClientReviewSummary",questionId=>{publicRegistrationReview=false;document.getElementById("publicClientReview").style.display="none";document.getElementById("publicClientEntryFields").style.display="block";setTimeout(()=>focusQuestion("publicQuestionnaireFields",questionId),0);});
       document.getElementById("publicClientEntryFields").style.display="none";
       document.getElementById("publicClientReview").style.display="block";publicRegistrationReview=true;return;
     }
@@ -242,9 +273,9 @@
       document.getElementById("publicClientRegistrationForm").style.display="none";
       document.getElementById("publicClientSaved").style.display="block";document.getElementById("publicWebsite").value="";
       publicRegistrationReview=false;window.fecharModal("ficha-publica");toast("Ficha de anamnese salva. Retornando ao Módulo Avaliação.","azul");
-    }catch(e){error.textContent=e.message;}
+    }catch(e){document.getElementById("publicClientReview").style.display="none";document.getElementById("publicClientEntryFields").style.display="block";publicRegistrationReview=false;error.textContent=e.message;error.scrollIntoView({block:"center",behavior:"smooth"});}
   }
-  function editPublicClientReview(){publicRegistrationReview=false;document.getElementById("publicClientReview").style.display="none";document.getElementById("publicClientEntryFields").style.display="block";}
+  function editPublicClientReview(questionId){publicRegistrationReview=false;document.getElementById("publicClientReview").style.display="none";document.getElementById("publicClientEntryFields").style.display="block";if(questionId)setTimeout(()=>focusQuestion("publicQuestionnaireFields",questionId),0);}
   async function preparePublicFicha() {
     const registration=document.getElementById("publicClientRegistrationForm"),saved=document.getElementById("publicClientSaved"),intakeStatus=document.getElementById("publicIntakeStatus"),intakeForm=document.getElementById("publicIntakeForm");
     registration.style.display="none";saved.style.display="none";intakeStatus.style.display="none";intakeForm.style.display="none";
@@ -269,11 +300,16 @@
     document.getElementById("btnConfirmarAgendamento").disabled=false;
   }
 
-  async function loadIntake(){const box=document.getElementById("publicIntakeStatus"),form=document.getElementById("publicIntakeForm");box.textContent="Validando link individual…";try{const view=await request("/api/v1/public/intake");if(view.status==="confirmed")throw new Error("Esta ficha já foi confirmada.");intakeSchema=view.schema;renderQuestionnaire(intakeSchema,"questionnaireFields",false);Object.entries(view.answers||{}).forEach(([key,value])=>{const input=document.querySelector('#questionnaireFields [data-question-id="'+CSS.escape(key)+'"]');if(input)input.value=String(value);});document.getElementById("intakeReviewPanel").style.display="none";document.getElementById("intakeActions").style.display="flex";document.getElementById("questionnaireFields").style.display="block";box.textContent="Questionário versão "+view.questionnaire_version+". Revise todas as respostas antes de confirmar.";form.style.display="block";}catch(e){form.style.display="none";box.textContent=e.message;}}
-  async function saveAnswers(event){event.preventDefault();const data=collectAnswers("questionnaireFields");if(!Object.keys(data).length){toast("Preencha ao menos uma resposta.","vermelho");return;}try{await request("/api/v1/public/intake/answers",{method:"PUT",body:{answers:data}});toast("Respostas salvas.","azul");}catch(e){toast(e.message,"vermelho");}}
-  function reviewIntake(){const data=collectAnswers("questionnaireFields");if(!Object.keys(data).length){toast("Preencha ao menos uma resposta.","vermelho");return;}const labelsById={};(intakeSchema.sections||[]).forEach(section=>(section.questions||[]).forEach(q=>labelsById[q.id]=q.text));document.getElementById("intakeReviewSummary").textContent=Object.keys(data).map(key=>(labelsById[key]||key)+": "+answerLabel(data[key])).join("\n");document.getElementById("questionnaireFields").style.display="none";document.getElementById("intakeActions").style.display="none";document.getElementById("intakeReviewPanel").style.display="block";}
-  function editIntakeAnswers(){document.getElementById("intakeReviewPanel").style.display="none";document.getElementById("questionnaireFields").style.display="block";document.getElementById("intakeActions").style.display="flex";}
-  async function confirmIntake(){const data=collectAnswers("questionnaireFields");if(!Object.keys(data).length){toast("Preencha ao menos uma resposta.","vermelho");return;}try{await request("/api/v1/public/intake/answers",{method:"PUT",body:{answers:data}});await request("/api/v1/public/intake/confirm",{method:"POST"});intakeToken=null;history.replaceState(null,"",location.pathname+location.search);document.getElementById("publicIntakeForm").style.display="none";document.getElementById("publicIntakeStatus").textContent="Ficha confirmada e vinculada ao cadastro da clínica.";toast("Anamnese confirmada.","azul");}catch(e){toast(e.message,"vermelho");}}
+  async function loadIntake(){const box=document.getElementById("publicIntakeStatus"),form=document.getElementById("publicIntakeForm");box.textContent="Validando link individual…";try{const view=await request("/api/v1/public/intake");if(view.status==="confirmed")throw new Error("Esta ficha já foi confirmada.");intakeSchema=view.schema;renderQuestionnaire(intakeSchema,"questionnaireFields",view.clinic_date);Object.entries(view.answers||{}).forEach(([key,value])=>{const input=document.querySelector('#questionnaireFields [data-question-id="'+CSS.escape(key)+'"]');if(input)fillQuestionAnswer(input,value);});document.getElementById("intakeReviewPanel").style.display="none";document.getElementById("intakeActions").style.display="flex";document.getElementById("questionnaireFields").style.display="block";box.textContent="Questionário versão "+view.questionnaire_version+". Revise todas as respostas antes de confirmar.";form.style.display="block";}catch(e){form.style.display="none";box.textContent=e.message;}}
+  async function saveAnswers(event){event.preventDefault();const form=document.getElementById("publicIntakeForm");if(!form.reportValidity())return;const data=collectAnswers("questionnaireFields");try{await request("/api/v1/public/intake/answers",{method:"PUT",body:{answers:data}});toast("Respostas salvas.","azul");}catch(e){toast(e.message,"vermelho");}}
+  function reviewIntake(){const form=document.getElementById("publicIntakeForm");if(!form.reportValidity())return;showQuestionReview("questionnaireFields",intakeSchema,"intakeReviewSummary",questionId=>editIntakeAnswers(questionId));document.getElementById("questionnaireFields").style.display="none";document.getElementById("intakeActions").style.display="none";document.getElementById("intakeReviewPanel").style.display="block";}
+  function editIntakeAnswers(questionId){document.getElementById("intakeReviewPanel").style.display="none";document.getElementById("questionnaireFields").style.display="block";document.getElementById("intakeActions").style.display="flex";if(questionId)setTimeout(()=>focusQuestion("questionnaireFields",questionId),0);}
+  async function confirmIntake(){const form=document.getElementById("publicIntakeForm"),fields=document.getElementById("questionnaireFields");fields.style.display="block";if(!form.reportValidity()){document.getElementById("intakeReviewPanel").style.display="none";document.getElementById("intakeActions").style.display="flex";return;}fields.style.display="none";const data=collectAnswers("questionnaireFields");try{await request("/api/v1/public/intake/answers",{method:"PUT",body:{answers:data}});await request("/api/v1/public/intake/confirm",{method:"POST"});intakeToken=null;history.replaceState(null,"",location.pathname+location.search);document.getElementById("publicIntakeForm").style.display="none";document.getElementById("publicIntakeStatus").textContent="Ficha confirmada e vinculada ao cadastro da clínica.";toast("Anamnese confirmada.","azul");}catch(e){fields.style.display="none";toast(e.message,"vermelho");}}
+  function togglePassword(id,button){const input=document.getElementById(id);if(!input)return;const visible=input.type==="password";input.type=visible?"text":"password";button.setAttribute("aria-label",visible?"Ocultar senha":"Mostrar senha");button.textContent=visible?"🙈":"👁";}
+  function openPasswordRecovery(){document.getElementById("resetEmail").value="";document.getElementById("resetRequestMessage").textContent="";window.abrirModal("password-reset-request");}
+  async function requestPasswordReset(event){event.preventDefault();const message=document.getElementById("resetRequestMessage");message.textContent="";try{const result=await request("/api/v1/auth/password-reset/request",{method:"POST",body:{email:document.getElementById("resetEmail").value.trim()}});message.textContent=result.message;}catch(_){message.textContent="A solicitação não pôde ser processada agora. Tente novamente mais tarde.";}}
+  async function confirmPasswordReset(event){event.preventDefault();const message=document.getElementById("resetConfirmMessage"),password=document.getElementById("resetNewPassword").value,confirmation=document.getElementById("resetConfirmPassword").value;if(!passwordResetToken){message.textContent="Este link de redefinição não está disponível.";return;}if(password!==confirmation){message.textContent="As senhas informadas não coincidem.";return;}try{const result=await request("/api/v1/auth/password-reset/confirm",{method:"POST",body:{token:passwordResetToken,new_password:password}});passwordResetToken=null;document.getElementById("resetNewPassword").value="";document.getElementById("resetConfirmPassword").value="";message.textContent=result.message;toast("Senha atualizada. Entre novamente no sistema.","azul");}catch(e){message.textContent=e.message||"Link inválido ou expirado.";}}
+  async function lookupCep(){const input=document.getElementById("cliCep"),status=document.getElementById("cliCepStatus"),digits=String(input.value||"").replace(/\D/g,"");if(digits.length!==8)return;const lookup=window.MEDFICHA_CEP_LOOKUP;if(typeof lookup!=="function"){status.textContent="Consulta de CEP aguardando integração aprovada. Preencha o endereço manualmente.";return;}status.textContent="Consultando CEP…";try{const result=await lookup(digits);if(!result||result.found===false){status.textContent="CEP não localizado. Preencha o endereço manualmente.";return;}const street=result.street||result.logradouro||"",city=result.city||result.localidade||"";const address=document.getElementById("cliEndereco"),cityInput=document.getElementById("cliCidade");if(street&&!address.value.trim())address.value=String(street).slice(0,240);if(city&&!cityInput.value.trim())cityInput.value=String(city).slice(0,120);status.textContent=street||city?"Endereço localizado. Revise os dados e informe número e complemento, se necessário.":"Resposta sem logradouro. Preencha o endereço manualmente.";}catch(_){status.textContent="Consulta indisponível. Preencha o endereço manualmente.";}}
   function renderWeek(){
     const select=document.getElementById("profAgendaSel"), input=document.getElementById("profAgendaData");
     if(!select||!input||!input.value)return;
@@ -295,14 +331,18 @@
     target.innerHTML=rows.length?rows.map(a=>{const view=appointmentLabel(a);return '<div class="consulta-item"><span class="cliente">'+esc(a.client_name)+' · '+esc(a.appointment_type)+'</span><span class="hora">'+esc(view.display)+' às '+esc(view.time)+' · '+esc(a.status)+"</span></div>";}).join(""):"Nenhuma consulta nesta semana.";
   }
   function prepareWeek(){const input=document.getElementById("profAgendaData");if(input&&!input.value)input.value=new Date().toISOString().slice(0,10);renderWeek();}
-  const publicFunctions={fazerLogin:login,sair:logout,salvarCadastroPublico:savePublicClient,editarCadastroPublico:editPublicClientReview,novoCliente:newClient,cancelarCli:()=>document.getElementById("formCli").classList.remove("ativo"),salvarCliente:saveClient,editarCliente:editClient,excluirCliente:deactivateClient,procurarClientes:searchClients,abrirEnvioFicha:openIntakeSender,cadastrarClienteManual:openManualClient,alterarClientePesquisado:editSearchedClient,procurarCliente:focusClientSearch,novoProfissional:newProfessional,cancelarForm:()=>document.getElementById("formProf").classList.remove("ativo"),salvarProfissional:saveProfessional,editarProfissional:editProfessional,excluirProfissional:deactivateProfessional,selecionarTipo:selectType,selecionarProfAg:selectProfessional,selecionarHorarioAg:chooseSlot,atualizarHorariosAg:updateSlots,confirmarAgendamentoPublico:createAppointment,cancelarAgendamento:cancelAppointment,enviarFicha:createIntakeLink,copiarLink:copyLink,verFicha:viewAnamnesis,salvarAnamnesePublica:saveAnswers,confirmarAnamnesePublica:confirmIntake,revisarAnamnesePublica:reviewIntake,editarRespostasAnamnese:editIntakeAnswers,renderizarFichas:renderAnamneses,renderizarAgendaProfissional:renderWeek,gerarFichaPublica:()=>intakeToken?loadIntake():toast("Abra o link individual da clínica.","azul"),salvarFicha:()=>toast("A ficha é gravada pela API após confirmação.","azul"),confirmarAgendamento:()=>toast("É necessário acesso autenticado da equipe.","vermelho"),atualizarListaProfAgenda:()=>toast("Portal cliente não habilitado nesta etapa.","azul"),selecionarHorario:()=>toast("Portal cliente não habilitado nesta etapa.","azul")};
+  const publicFunctions={fazerLogin:login,sair:logout,salvarCadastroPublico:savePublicClient,editarCadastroPublico:editPublicClientReview,novoCliente:newClient,cancelarCli:()=>document.getElementById("formCli").classList.remove("ativo"),salvarCliente:saveClient,editarCliente:editClient,excluirCliente:deactivateClient,procurarClientes:searchClients,limparPesquisaCliente:clearClientSearch,abrirEnvioFicha:openIntakeSender,cadastrarClienteManual:openManualClient,procurarCliente:focusClientSearch,alternarSenha:togglePassword,abrirRecuperacaoSenha:openPasswordRecovery,solicitarRedefinicaoSenha:requestPasswordReset,confirmarRedefinicaoSenha:confirmPasswordReset,novoProfissional:newProfessional,cancelarForm:()=>document.getElementById("formProf").classList.remove("ativo"),salvarProfissional:saveProfessional,editarProfissional:editProfessional,excluirProfissional:deactivateProfessional,selecionarTipo:selectType,selecionarProfAg:selectProfessional,selecionarHorarioAg:chooseSlot,atualizarHorariosAg:updateSlots,confirmarAgendamentoPublico:createAppointment,cancelarAgendamento:cancelAppointment,enviarFicha:createIntakeLink,copiarLink:copyLink,verFicha:viewAnamnesis,salvarAnamnesePublica:saveAnswers,confirmarAnamnesePublica:confirmIntake,revisarAnamnesePublica:reviewIntake,editarRespostasAnamnese:editIntakeAnswers,renderizarFichas:renderAnamneses,renderizarAgendaProfissional:renderWeek,gerarFichaPublica:()=>intakeToken?loadIntake():toast("Abra o link individual da clínica.","azul"),salvarFicha:()=>toast("A ficha é gravada pela API após confirmação.","azul"),confirmarAgendamento:()=>toast("É necessário acesso autenticado da equipe.","vermelho"),atualizarListaProfAgenda:()=>toast("Portal cliente não habilitado nesta etapa.","azul"),selecionarHorario:()=>toast("Portal cliente não habilitado nesta etapa.","azul")};
   Object.keys(publicFunctions).forEach(key=>window[key]=publicFunctions[key]);
+  applyInputMask(document.getElementById("cliTel"),formatPhone);applyInputMask(document.getElementById("cliCpf"),formatCpf);applyInputMask(document.getElementById("cliCep"),formatCep);document.getElementById("cliCep").addEventListener("blur",lookupCep);
   document.querySelectorAll("#diasCheck input").forEach(box=>box.addEventListener("change",()=>syncDays(captureDays())));
-  document.querySelectorAll(".modal-overlay").forEach(modal=>modal.addEventListener("click",event=>{if(event.target===modal){modal.classList.remove("ativo");document.body.style.overflow="";}}));
-  window.abrirModal=function(id){if(["cadastro","clientes","profissional","agenda-profissional"].includes(id)&&(!token||!allowed(id))){window.abrirModal("login");return;}if(id==="agendar-publico"&&!publicBookingToken){toast("Preencha sua ficha de anamnese para continuar sem senha.","azul");window.abrirModal("ficha-publica");return;}const modal=document.getElementById("modal-"+id);if(!modal)return;modal.classList.add("ativo");document.body.style.overflow="hidden";if(id==="cadastro"){loadData().catch(e=>toast(e.message,"vermelho"));}if(id==="clientes")renderClients();if(id==="profissional")renderProfessionals();if(id==="agendar-publico")loadPublicProfessionals().catch(e=>toast(e.message,"vermelho"));if(id==="agenda-profissional")prepareWeek();if(id==="ficha-publica")preparePublicFicha().catch(e=>toast(e.message,"vermelho"));};
+  const closeModal=window.fecharModal;window.fecharModal=function(id){if(id==="clientes")resetClientModule();if(id==="password-reset-confirm"){passwordResetToken=null;document.getElementById("resetNewPassword").value="";document.getElementById("resetConfirmPassword").value="";}closeModal(id);};
+  document.querySelectorAll(".modal-overlay").forEach(modal=>modal.addEventListener("click",event=>{if(event.target===modal)window.fecharModal(modal.id.replace(/^modal-/,""));}));
+  window.abrirModal=function(id){if(["cadastro","clientes","profissional","agenda-profissional"].includes(id)&&(!token||!allowed(id))){window.abrirModal("login");return;}if(id==="agendar-publico"&&!publicBookingToken){toast("Preencha sua ficha de anamnese para continuar sem senha.","azul");window.abrirModal("ficha-publica");return;}if(id==="clientes")resetClientModule();const modal=document.getElementById("modal-"+id);if(!modal)return;modal.classList.add("ativo");document.body.style.overflow="hidden";if(id==="cadastro"){loadData().catch(e=>toast(e.message,"vermelho"));}if(id==="clientes")renderClients();if(id==="profissional")renderProfessionals();if(id==="agendar-publico")loadPublicProfessionals().catch(e=>toast(e.message,"vermelho"));if(id==="agenda-profissional")prepareWeek();if(id==="ficha-publica")preparePublicFicha().catch(e=>toast(e.message,"vermelho"));};
   window.selecionarProf=()=>toast("Portal cliente não habilitado nesta etapa.","azul");
   function captureLink(){const match=location.hash.match(/(?:^#|&)intake=([^&]+)/);if(!match)return;intakeToken=decodeURIComponent(match[1]);history.replaceState(null,"",location.pathname+location.search);window.abrirModal("ficha-publica");}
+  function capturePasswordResetLink(){const match=location.hash.match(/(?:^#|&)password-reset=([^&]+)/);if(!match)return;passwordResetToken=decodeURIComponent(match[1]);history.replaceState(null,"",location.pathname+location.search);window.abrirModal("password-reset-confirm");}
   syncAccess();
   window.MEDFICHA_INTEGRATION={apiBase:apiBase,loadData:loadData};
+  capturePasswordResetLink();
   captureLink();
 })();

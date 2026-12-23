@@ -1,6 +1,25 @@
 import re
-from datetime import date
+from copy import deepcopy
+from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from app.normalization import normalize_cpf, normalize_email, normalize_phone_br, normalize_postal_code
+
+
+PERSONAL_REQUIRED_IDS = frozenset(
+    {
+        "data_ficha",
+        "nome",
+        "endereco",
+        "telefone",
+        "email",
+        "cpf",
+        "cep",
+        "cidade",
+        "data_nascimento",
+    }
+)
 
 
 def _question(
@@ -8,12 +27,14 @@ def _question(
     text: str,
     answer_type: str = "text",
     options: list[str] | None = None,
+    *,
+    required: bool = False,
 ) -> dict[str, Any]:
     result: dict[str, Any] = {
         "id": question_id,
         "text": text,
         "type": answer_type,
-        "required": False,
+        "required": required,
     }
     if options:
         result["options"] = options
@@ -120,6 +141,67 @@ QUESTIONNAIRE_V1: dict[str, Any] = {
 }
 
 
+QUESTIONNAIRE_V2 = deepcopy(QUESTIONNAIRE_V1)
+QUESTIONNAIRE_V2["version"] = 2
+for section in QUESTIONNAIRE_V2["sections"]:
+    for question in section["questions"]:
+        if question["id"] in PERSONAL_REQUIRED_IDS:
+            question["required"] = True
+        else:
+            question["required"] = False
+
+
+def clinic_today(timezone_name: str) -> date:
+    try:
+        zone = ZoneInfo(timezone_name)
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError("Fuso horário da clínica inválido.") from exc
+    return datetime.now(zone).date()
+
+
+def normalize_personal_answers(
+    answers: dict[str, Any], *, clinic_date: date, require_all: bool = False
+) -> dict[str, Any]:
+    normalized = dict(answers)
+    normalized["data_ficha"] = clinic_date.isoformat()
+    normalizers = {
+        "telefone": normalize_phone_br,
+        "email": normalize_email,
+        "cpf": normalize_cpf,
+        "cep": normalize_postal_code,
+    }
+    limits = {"nome": 160, "endereco": 240, "cidade": 120}
+    for question_id, normalizer in normalizers.items():
+        if question_id in normalized or require_all:
+            value = normalized.get(question_id)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"A resposta {question_id} precisa ser texto.")
+            normalized[question_id] = normalizer(value)
+    for question_id in limits:
+        if question_id in normalized or require_all:
+            value = normalized.get(question_id)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"A resposta {question_id} precisa ser texto.")
+            cleaned = value.strip() if isinstance(value, str) else None
+            if cleaned and len(cleaned) > limits[question_id]:
+                raise ValueError(f"A resposta {question_id} excede o tamanho permitido.")
+            normalized[question_id] = cleaned or None
+    birth_value = normalized.get("data_nascimento")
+    if birth_value is not None:
+        if not isinstance(birth_value, str):
+            raise ValueError("A resposta data_nascimento precisa ser texto.")
+        try:
+            birth_date = date.fromisoformat(birth_value)
+        except ValueError as exc:
+            raise ValueError("Informe uma data de nascimento válida.") from exc
+        if birth_date > clinic_date:
+            raise ValueError("A data de nascimento não pode estar no futuro.")
+        normalized["data_nascimento"] = birth_date.isoformat()
+    elif require_all:
+        normalized["data_nascimento"] = None
+    return normalized
+
+
 def question_types(schema: dict[str, Any]) -> dict[str, str]:
     return {
         question["id"]: question["type"]
@@ -128,11 +210,25 @@ def question_types(schema: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def validate_answers(schema: dict[str, Any], answers: dict[str, Any]) -> None:
-    known_types = question_types(schema)
+def validate_answers(
+    schema: dict[str, Any], answers: dict[str, Any], *, require_personal: bool = False
+) -> None:
+    questions = {
+        question["id"]: question
+        for section in schema["sections"]
+        for question in section["questions"]
+    }
+    known_types = {question_id: question["type"] for question_id, question in questions.items()}
     unknown = set(answers) - set(known_types)
     if unknown:
         raise ValueError("A resposta contém campos que não pertencem a esta versão da ficha.")
+    for question_id, question in questions.items():
+        required = question.get("required", False) or (
+            require_personal and question_id in PERSONAL_REQUIRED_IDS
+        )
+        value = answers.get(question_id)
+        if required and (value is None or isinstance(value, str) and not value.strip()):
+            raise ValueError(f"O campo {question.get('text', question_id)} é obrigatório.")
     for question_id, value in answers.items():
         if value is None:
             continue

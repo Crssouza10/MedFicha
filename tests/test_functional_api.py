@@ -65,6 +65,43 @@ def test_memberships_and_client_crud_are_tenant_scoped(api_client, db_session):
     assert archived.json()[0]["is_active"] is False
 
 
+def test_client_contact_formats_are_normalized_and_searchable(api_client, db_session):
+    clinic, owner = create_member(db_session, email="formatted-client-owner@example.test")
+    headers = auth_headers(api_client, owner)
+    created = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/clients",
+        headers=headers,
+        json={
+            "full_name": "Cliente Formato Sintético",
+            "phone": "+55 11 98888-1111",
+            "email": " Cliente.Sintetico@EXAMPLE.TEST ",
+            "cpf": "12345678909",
+            "postal_code": "01000000",
+            "address": "Rua Sintética, 100",
+            "city": "Cidade Sintética",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["phone"] == "+55(11)98888-1111"
+    assert created.json()["email"] == "cliente.sintetico@example.test"
+    assert created.json()["cpf"] == "123.456.789-09"
+    assert created.json()["postal_code"] == "01000-000"
+    by_phone = api_client.get(
+        f"/api/v1/clinics/{clinic.id}/clients?search=988881111", headers=headers
+    )
+    by_cpf = api_client.get(
+        f"/api/v1/clinics/{clinic.id}/clients?search=12345678909", headers=headers
+    )
+    assert [row["id"] for row in by_phone.json()] == [created.json()["id"]]
+    assert [row["id"] for row in by_cpf.json()] == [created.json()["id"]]
+    invalid = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/clients",
+        headers=headers,
+        json={"full_name": "Contato inválido", "phone": "119999"},
+    )
+    assert invalid.status_code == 422
+
+
 def test_professional_schedule_and_role_permissions(api_client, db_session):
     clinic, owner = create_member(db_session, email="professional-owner@example.test")
     headers = auth_headers(api_client, owner)
