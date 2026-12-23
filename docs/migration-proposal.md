@@ -1,7 +1,7 @@
 # Proposta de migration inicial
 
 **Revisão** 20261222_0001  
-**Estado** Candidata para revisão. Não aplicada ao Railway.  
+**Estado atual** As revisões `20261222_0001`, `20261222_0002` e `20261223_0003` foram aplicadas somente ao Railway Desenvolvimento. Produção não foi alterada.  
 **Alvo** PostgreSQL 18 de Desenvolvimento somente após aceite do candidato.  
 **Rollback** Downgrade remove as tabelas e constraints criadas pela revisão.
 
@@ -35,6 +35,10 @@ A revisão adiciona a coluna opcional `clients.gender` e `clients.is_active`, in
 
 **Revisão** `20261223_0003`, dependente da `20261222_0002`.  
 **Arquivo** `alembic/versions/20261223_0003_public_booking.py`.  
-**Estado neste candidato** Proposta para ambiente Desenvolvimento, ainda sujeita à execução e validação do deployment da OS-MED-HEF-004.
+**Estado final** Aplicada em `2026-12-23` no ambiente Railway Desenvolvimento pelo pre-deploy da API, deployment `a8a32b92-3302-425e-8e0e-eb14a3a3bcff`, SHA `5fc763ffa4d7292348da960e88f2d86ae2650209`.
 
 A migration adiciona `clinics.public_booking_enabled` com valor inicial falso e cria `public_booking_tokens`, com FK composta de clínica e cliente, unicidade do hash e índice de expiração. O downgrade remove os tokens e a coluna de ativação. Executar e validar somente no PostgreSQL existente de Desenvolvimento, sem criar banco adicional.
+
+## Evidência operacional OS-MED-HEF-004
+
+O deployment final executou o pre-deploy existente `alembic upgrade head && python scripts/seed_development.py` no serviço de API já existente. O Railway reportou o deployment como SUCCESS e a API retornou `/health` = `ok` e `/ready` = `ready`. O CI #53 validou upgrade, downgrade e novo upgrade em um PostgreSQL descartável.
