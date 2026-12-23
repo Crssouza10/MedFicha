@@ -1,9 +1,9 @@
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime, time
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class LoginRequest(BaseModel):
@@ -74,3 +74,158 @@ class IntakeConfirmation(BaseModel):
     id: uuid.UUID
     status: str
     confirmed_at: datetime
+
+
+class ClinicMembershipResponse(BaseModel):
+    clinic_id: uuid.UUID
+    clinic_name: str
+    timezone_name: str
+    role: str
+
+
+class ClientPayload(BaseModel):
+    full_name: str = Field(min_length=1, max_length=160)
+    phone: str | None = Field(default=None, max_length=32)
+    cpf: str | None = Field(default=None, max_length=14)
+    birth_date: date | None = None
+    gender: str | None = Field(default=None, max_length=40)
+    is_active: bool = True
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_full_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Nome completo é obrigatório.")
+        return value
+
+    @field_validator("phone", "cpf", "gender")
+    @classmethod
+    def normalize_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+
+class ClientResponse(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    phone: str | None
+    cpf: str | None
+    birth_date: date | None
+    gender: str | None
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class WorkDayPayload(BaseModel):
+    weekday: int = Field(ge=0, le=6)
+    work_start: time
+    work_end: time
+    break_start: time | None = None
+    break_end: time | None = None
+
+    @model_validator(mode="after")
+    def validate_work_window(self):
+        if self.work_start >= self.work_end:
+            raise ValueError("Fim do expediente deve ser posterior ao início.")
+        if (self.break_start is None) != (self.break_end is None):
+            raise ValueError("Informe o início e o fim do intervalo.")
+        if self.break_start is not None:
+            if self.break_start >= self.break_end:
+                raise ValueError("Fim do intervalo deve ser posterior ao início.")
+            if self.break_start < self.work_start or self.break_end > self.work_end:
+                raise ValueError("O intervalo deve estar dentro do expediente.")
+        return self
+
+
+class ProfessionalPayload(BaseModel):
+    full_name: str = Field(min_length=1, max_length=160)
+    phone: str | None = Field(default=None, max_length=32)
+    specialty: str | None = Field(default=None, max_length=120)
+    registration: str | None = Field(default=None, max_length=64)
+    is_active: bool = True
+    work_days: list[WorkDayPayload] = Field(default_factory=list, max_length=7)
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_professional_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Nome completo é obrigatório.")
+        return value
+
+    @model_validator(mode="after")
+    def unique_weekdays(self):
+        weekdays = [day.weekday for day in self.work_days]
+        if len(weekdays) != len(set(weekdays)):
+            raise ValueError("Há mais de um expediente para o mesmo dia.")
+        return self
+
+
+class WorkDayResponse(BaseModel):
+    id: uuid.UUID
+    weekday: int
+    work_start: time
+    work_end: time
+    break_start: time | None
+    break_end: time | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ProfessionalResponse(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    phone: str | None
+    specialty: str | None
+    registration: str | None
+    is_active: bool
+    work_days: list[WorkDayResponse]
+
+
+class AppointmentPayload(BaseModel):
+    client_id: uuid.UUID
+    professional_id: uuid.UUID
+    appointment_type: str = Field(min_length=1, max_length=40)
+    appointment_date: date
+    start_time: time
+    duration_minutes: int = Field(default=60, ge=15, le=240)
+
+    @field_validator("appointment_type")
+    @classmethod
+    def normalize_appointment_type(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Tipo de consulta é obrigatório.")
+        return value
+
+
+class AppointmentResponse(BaseModel):
+    id: uuid.UUID
+    client_id: uuid.UUID
+    client_name: str
+    client_phone: str | None
+    professional_id: uuid.UUID
+    professional_name: str
+    appointment_type: str
+    starts_at: datetime
+    ends_at: datetime
+    status: str
+
+
+class AnamnesisSummary(BaseModel):
+    id: uuid.UUID
+    client_id: uuid.UUID
+    client_name: str
+    status: str
+    questionnaire_version: int
+    created_at: datetime
+    confirmed_at: datetime | None
+
+
+class AnamnesisDetail(AnamnesisSummary):
+    questionnaire_schema: dict[str, Any]
+    answers: dict[str, Any]
