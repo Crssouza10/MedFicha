@@ -2,7 +2,7 @@
   const apiBase = String(window.MEDFICHA_API_BASE || (location.protocol === "file:" ? "http://127.0.0.1:8000" : location.origin)).replace(/\/$/, "");
   let token = null, user = null, clinicList = [], clinic = null, role = null;
   let clients = [], professionals = [], appointments = [], anamneses = [], intakeToken = null;
-  let publicClinics = [], publicProfessionals = [], publicClinicId = null, publicBookingToken = null, publicClientName = null;
+  let publicClinics = [], publicProfessionals = [], publicClinicId = null, publicBookingToken = null, publicClientName = null, publicRegistrationReview = false;
   let publicAppointment = {professionalId:null,startTime:null};
 
   const labels = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"];
@@ -126,7 +126,6 @@
   function selectProfessional(el,id){document.querySelectorAll("#profSelectGrid .prof-card").forEach(x=>x.classList.remove("selecionado"));el.classList.add("selecionado");publicAppointment.professionalId=id;publicAppointment.startTime=null;updateSlots();}
   async function updateSlots(){const date=document.getElementById("agData").value,host=document.getElementById("horariosAg");if(!publicBookingToken){host.textContent="Preencha primeiro a ficha cadastral.";return;}if(!publicAppointment.professionalId||!date){host.textContent="Selecione profissional e data.";return;}host.textContent="Buscando horários disponíveis…";try{const query=new URLSearchParams({professional_id:publicAppointment.professionalId,appointment_date:date});const result=await publicRequest("/api/v1/public/clinics/"+encodeURIComponent(publicClinicId)+"/availability?"+query.toString(),{},publicBookingToken);host.innerHTML=result.slots.length?result.slots.map(v=>{const value=String(v).slice(0,5);return'<button type="button" class="horario" onclick="selecionarHorarioAg(this,\''+value+'\')">'+value+'</button>';}).join(""):'<div class="vazio-msg">Não há horários disponíveis nesta data.</div>';}catch(e){host.textContent=e.message;}}
   function chooseSlot(el,value){document.querySelectorAll("#horariosAg .horario").forEach(x=>x.classList.remove("selecionado"));el.classList.add("selecionado");publicAppointment.startTime=value;}
-  function chooseSlot(el,value){document.querySelectorAll("#horariosAg .horario").forEach(x=>x.classList.remove("selecionado"));el.classList.add("selecionado");agendamentoAtual.horario=value;}
   async function createAppointment(){const date=document.getElementById("agData").value;if(!publicBookingToken||!publicAppointment.professionalId||!date||!publicAppointment.startTime){toast("Selecione profissional, data e horário.","vermelho");return;}const trap=document.getElementById("publicBookingWebsite").value.trim();try{const result=await publicRequest("/api/v1/public/clinics/"+encodeURIComponent(publicClinicId)+"/appointments",{method:"POST",body:{professional_id:publicAppointment.professionalId,appointment_date:date,start_time:publicAppointment.startTime,duration_minutes:60,website:trap}},publicBookingToken);const professional=publicProfessionals.find(p=>p.id===result.professional_id);document.getElementById("resumoAg").textContent="Cliente: "+result.client_name+"\\nProfissional: "+(result.professional_name||professional?.full_name||"")+"\\nTipo: Avaliação\\nData: "+dateLabel(date)+" às "+publicAppointment.startTime+"\\nStatus: "+result.status;document.getElementById("msgAgendamento").classList.add("ativo");document.getElementById("btnConfirmarAgendamento").disabled=true;publicBookingToken=null;publicAppointment.startTime=null;toast("Agendamento confirmado.","azul");}catch(e){toast(e.message,"vermelho");}}
   const appointmentLabel = a => ({date:clinicParts(a.starts_at).date,time:clinicParts(a.starts_at).time,display:new Date(a.starts_at).toLocaleDateString("pt-BR",{timeZone:clinic?.timezone_name})});
   function renderAppointments(){const body=document.getElementById("tabelaAgendamentos");if(!body)return;document.getElementById("contadorAg").textContent=String(appointments.length);body.innerHTML=appointments.length?appointments.map(a=>{const v=appointmentLabel(a);return"<tr><td>"+esc(a.client_name)+"</td><td>"+esc(a.client_phone||"—")+"</td><td>"+esc(a.appointment_type)+"</td><td>"+esc(a.professional_name)+"</td><td>"+esc(v.display)+"</td><td>"+esc(v.time)+"</td><td>"+esc(a.status)+"</td><td>"+(a.status!=="cancelled"?'<button onclick="cancelarAgendamento(\''+esc(a.id)+'\')">Cancelar</button>':"—")+"</td></tr>";}).join(""):'<tr><td colspan="8"><div class="vazio-msg">Nenhum agendamento.</div></td></tr>';}
@@ -164,6 +163,18 @@
       website:document.getElementById("publicWebsite").value.trim()
     };
     if(!publicClinicId){error.textContent="Selecione a clínica destinatária.";return;}
+    if(!publicRegistrationReview){
+      const clinic=publicClinics.find(item=>item.id===publicClinicId);
+      const lines=["Clínica: "+(clinic?.name||"") ,"Nome: "+body.full_name,"Telefone: "+body.phone];
+      if(body.birth_date)lines.push("Nascimento: "+dateLabel(body.birth_date));
+      if(body.cpf)lines.push("CPF: "+body.cpf);
+      if(body.gender)lines.push("Gênero: "+body.gender);
+      document.getElementById("publicClientReviewSummary").textContent=lines.join("\\n");
+      document.getElementById("publicClientEntryFields").style.display="none";
+      document.getElementById("publicClientReview").style.display="block";
+      publicRegistrationReview=true;
+      return;
+    }
     try{
       const result=await publicRequest("/api/v1/public/clinics/"+encodeURIComponent(publicClinicId)+"/client-registration",{method:"POST",body});
       publicBookingToken=result.token;publicClientName=body.full_name;
@@ -171,9 +182,15 @@
       document.getElementById("publicClientRegistrationForm").style.display="none";
       document.getElementById("publicClientSaved").style.display="block";
       document.getElementById("publicWebsite").value="";
+      publicRegistrationReview=false;
       window.fecharModal("ficha-publica");
       toast("Ficha salva. Retornando ao Módulo Avaliação.","azul");
     }catch(e){error.textContent=e.message;}
+  }
+  function editPublicClientReview(){
+    publicRegistrationReview=false;
+    document.getElementById("publicClientReview").style.display="none";
+    document.getElementById("publicClientEntryFields").style.display="block";
   }
   async function preparePublicFicha() {
     const registration=document.getElementById("publicClientRegistrationForm");
@@ -181,6 +198,9 @@
     const intakeStatus=document.getElementById("publicIntakeStatus");
     const intakeForm=document.getElementById("publicIntakeForm");
     registration.style.display="none";saved.style.display="none";intakeStatus.style.display="none";intakeForm.style.display="none";
+    publicRegistrationReview=false;
+    document.getElementById("publicClientEntryFields").style.display="block";
+    document.getElementById("publicClientReview").style.display="none";
     if(intakeToken){intakeStatus.style.display="block";await loadIntake();return;}
     if(publicBookingToken){saved.style.display="block";document.getElementById("publicClientSavedMessage").textContent=(publicClientName||"Sua ficha")+", está salva para esta sessão. Continue para o agendamento.";return;}
     registration.style.display="block";
