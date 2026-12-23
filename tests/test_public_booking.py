@@ -1,4 +1,5 @@
 from datetime import datetime, time, timedelta, timezone
+from uuid import UUID
 
 import pytest
 from fastapi import HTTPException
@@ -157,7 +158,7 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
     assert booking.status_code == 201
     assert booking.json()["client_id"] == str(client.id)
     assert booking.json()["status"] == "confirmed"
-    appointment = db_session.get(Appointment, booking.json()["id"])
+    appointment = db_session.get(Appointment, UUID(booking.json()["id"]))
     assert appointment is not None
     assert appointment.client_id == client.id
     assert stored.consumed_at is not None
