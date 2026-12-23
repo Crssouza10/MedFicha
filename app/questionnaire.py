@@ -4,14 +4,6 @@ from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .normalization import (
-    normalize_cpf,
-    normalize_email,
-    normalize_phone_br,
-    normalize_postal_code,
-)
-
-
 PERSONAL_REQUIRED_IDS = frozenset(
     {
         "data_ficha",
@@ -167,6 +159,8 @@ def clinic_today(timezone_name: str) -> date:
 def normalize_personal_answers(
     answers: dict[str, Any], *, clinic_date: date, require_all: bool = False
 ) -> dict[str, Any]:
+    from .normalization import normalize_cpf, normalize_email, normalize_phone_br, normalize_postal_code
+
     normalized = dict(answers)
     normalized["data_ficha"] = clinic_date.isoformat()
     normalizers = {
