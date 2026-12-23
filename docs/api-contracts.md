@@ -1,6 +1,6 @@
 # Contratos de integração do frontend
 
-**Escopo** MEDFICHA em desenvolvimento. O fluxo público de ficha cadastral e agendamento está no candidato da OS-MED-HEF-004 e aguarda validação automatizada e implantação no ambiente Desenvolvimento.
+**Escopo** MEDFICHA em desenvolvimento. Os fluxos públicos de ficha cadastral e agendamento foram validados e implantados no ambiente Desenvolvimento sob a OS-MED-HEF-004. O candidato final está no SHA `5fc763ffa4d7292348da960e88f2d86ae2650209`.
 
 ## Autenticação e clínica ativa
 
