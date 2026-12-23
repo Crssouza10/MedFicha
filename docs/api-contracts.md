@@ -23,7 +23,7 @@ O token bearer é mantido somente na memória do navegador. A clínica seleciona
 | `GET /api/v1/clinics/{clinic_id}/professionals` | Lista profissionais e expediente | membros ativos da clínica |
 | `POST /api/v1/clinics/{clinic_id}/professionals` | Cria profissional com expediente | owner, admin |
 | `PUT /api/v1/clinics/{clinic_id}/professionals/{professional_id}` | Atualiza cadastro e expediente na mesma transação | owner, admin |
-| `GET /api/v1/clinics/{clinic_id}/professionals/{professional_id}/work-days` | Consulta expediente | membros ativos da clínica |
+| `GET /api/v1/clinics/{clinic_id}/professionals/{professional_id}/work-days` | Consulta expediente. O papel professional recebe somente o próprio expediente | owner, admin, attendant ou professional vinculado ao perfil consultado |
 | `PUT /api/v1/clinics/{clinic_id}/professionals/{professional_id}/work-days` | Substitui expediente | owner, admin |
 
 Os dias usam segunda-feira `0` até domingo `6`. O horário e o intervalo são validados pela API. Clientes e profissionais são inativados para preservar referências de fichas e agendamentos.
