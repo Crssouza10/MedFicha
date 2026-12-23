@@ -301,11 +301,13 @@ def deactivate_professional(
 def get_work_days(
     clinic_id: UUID,
     professional_id: UUID,
-    _identity: Identity = Depends(get_identity),
-    _membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    identity: Identity = Depends(get_identity),
+    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
     db: Session = Depends(get_db),
 ) -> list[WorkDay]:
-    _professional_or_404(db, clinic_id, professional_id)
+    professional = _professional_or_404(db, clinic_id, professional_id)
+    if membership.role == "professional" and professional.user_id != identity.user.id:
+        raise HTTPException(status_code=403, detail="Sem autorização para este expediente.")
     return list(db.scalars(select(WorkDay).where(
         WorkDay.clinic_id == clinic_id,
         WorkDay.professional_id == professional_id,
