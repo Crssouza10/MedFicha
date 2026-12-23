@@ -22,3 +22,10 @@ Em PostgreSQL a migration habilita btree_gist e adiciona uma exclusion constrain
 - Teste de downgrade concluído em banco descartável.
 - Sem dados clínicos reais.
 - Aplicação no Railway ainda depende de autorização e etapa própria. Esta proposta não é uma ordem de execução.
+
+## Migration aditiva de cadastro operacional
+
+**Revisão** 20261222_0002, dependente da 20261222_0001.  
+**Estado** Proposta para revisão. Não aplicada ao Railway.
+
+A revisão adiciona a coluna opcional `clients.gender` e `clients.is_active`, inicializada como verdadeira. Inativar preserva vínculos de agenda e ficha. O downgrade remove as duas colunas e descarta valores de gênero registrados após a migration. Upgrade, downgrade e novo upgrade devem ser validados somente no Postgres efêmero do CI.
