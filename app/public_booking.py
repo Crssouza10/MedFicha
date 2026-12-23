@@ -218,7 +218,7 @@ def register_public_client(
     db: Session = Depends(get_db),
 ) -> PublicBookingFlowResponse:
     public_rate_limiter.check_request(
-        request, "client-registration", limit=8, window_seconds=900
+        request, f"client-registration:{clinic_id}", limit=8, window_seconds=900
     )
     clinic = _public_clinic_or_404(db, clinic_id)
     if payload.website:
