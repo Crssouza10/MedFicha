@@ -2,6 +2,7 @@ from sqlalchemy import func, select
 
 from app.models import Client, Clinic, ClinicMembership, Professional, QuestionnaireVersion, User, WorkDay
 from scripts.seed_development import ensure_synthetic_records
+from app.security import verify_password
 
 
 def test_synthetic_development_seed_is_idempotent(db_session):
@@ -41,3 +42,21 @@ def test_synthetic_development_seed_is_idempotent(db_session):
     assert db_session.scalar(
         select(func.count()).select_from(Client).where(Client.clinic_id == clinic_id)
     ) == 1
+
+
+def test_synthetic_admin_password_is_refreshed_from_development_secret(db_session):
+    values = {
+        "clinic_name": "Clínica MEDFICHA Sintética",
+        "admin_email": "hefesto.admin@example.test",
+        "admin_name": "Admin Sintético",
+        "admin_password": "development-test-password-2026",
+    }
+    _, user_id, _, _ = ensure_synthetic_records(db_session, **values)
+    rotated = {**values, "admin_password": "rotated-development-password-2026"}
+
+    ensure_synthetic_records(db_session, **rotated)
+
+    admin = db_session.get(User, user_id)
+    assert admin is not None
+    assert verify_password(rotated["admin_password"], admin.password_hash)
+    assert not verify_password(values["admin_password"], admin.password_hash)
