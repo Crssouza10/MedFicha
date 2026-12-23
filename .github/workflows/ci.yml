@@ -36,6 +36,8 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: python -m pip install -e ".[test]"
+      - name: Check frontend JavaScript syntax
+        run: node --check frontend.js
       - name: Lint
         run: ruff check .
       - name: Apply migration to disposable CI database
