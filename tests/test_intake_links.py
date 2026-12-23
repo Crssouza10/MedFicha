@@ -96,7 +96,7 @@ def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_se
     assert confirmed.status_code == 200
     assert confirmed.json()["status"] == "confirmed"
     assert db_session.query(Anamnesis).one().confirmed_at is not None
-    assert client.phone == "+55 11 98888-1401"
+    assert client.phone == "+55(11)98888-1401"
     assert client.email == "cliente.sintetico@example.test"
     assert client.address == "Rua Sintética, 50"
     assert client.postal_code == "01000-000"

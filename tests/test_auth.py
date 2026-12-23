@@ -105,6 +105,7 @@ def test_password_reset_request_is_generic_and_token_is_single_use(api_client, d
     )
     assert confirmed.status_code == 200
     assert verify_password("new-synthetic-password-2026", user.password_hash)
+    db_session.refresh(session)
     assert session.revoked_at is not None
     assert stored.used_at is not None
     replay = api_client.post(
