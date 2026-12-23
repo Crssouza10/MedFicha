@@ -18,7 +18,7 @@ def test_synthetic_development_seed_is_idempotent(db_session):
 
     assert first == second
     clinic_id, user_id, client_id, professional_id = first
-    assert db_session.get(Clinic, clinic_id) is not None
+    assert db_session.get(Clinic, clinic_id).public_booking_enabled is True
     assert db_session.get(User, user_id) is not None
     assert db_session.get(Client, client_id).full_name == "Cliente Sintético 001"
     assert db_session.get(Professional, professional_id).full_name == "Profissional Sintético 001"
