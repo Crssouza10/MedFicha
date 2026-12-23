@@ -220,7 +220,7 @@ class PublicClientRegistrationPayload(BaseModel):
     @classmethod
     def normalize_public_phone(cls, value: str) -> str:
         value = value.strip()
-        digits = re.sub(r"\\D", "", value)
+        digits = re.sub(r"\D", "", value)
         if not 8 <= len(digits) <= 15:
             raise ValueError("Informe um telefone válido.")
         return value
