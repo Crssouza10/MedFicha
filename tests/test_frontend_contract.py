@@ -16,6 +16,7 @@ def test_frontend_uses_api_without_demo_records_or_browser_persistence():
     assert "/appointments" in script
     assert "/api/v1/public/intake/answers" in script
     assert "Authorization" in script
+    assert 'if(id==="cadastro"){loadData().catch' in script
     assert "localStorage" not in combined
     assert "sessionStorage" not in combined
     assert "admin</code> / <code>medficha" not in combined
