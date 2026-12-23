@@ -1,8 +1,8 @@
 from sqlalchemy import func, select
 
 from app.models import Client, Clinic, ClinicMembership, Professional, QuestionnaireVersion, User, WorkDay
-from scripts.seed_development import ensure_synthetic_records
 from app.security import verify_password
+from scripts.seed_development import ensure_synthetic_records
 
 
 def test_synthetic_development_seed_is_idempotent(db_session):
