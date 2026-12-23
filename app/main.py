@@ -8,6 +8,7 @@ from app.auth import router as auth_router
 from app.config import get_settings
 from app.database import get_db
 from app.functional_api import router as functional_router
+from app.public_booking import router as public_booking_router
 
 settings = get_settings()
 app = FastAPI(
@@ -26,6 +27,7 @@ app.include_router(auth_router)
 app.include_router(router)
 app.include_router(functional_router)
 app.include_router(public_router)
+app.include_router(public_booking_router)
 
 
 @app.get("/health", tags=["operations"])
