@@ -27,6 +27,8 @@
     document.getElementById("btnLoginNav").style.display = token ? "none" : "inline-block";
     document.getElementById("btnSair").style.display = token ? "inline-block" : "none";
     document.getElementById("btnMinhaFicha").style.display = "none";
+    const clinicPanel = document.getElementById("btnPainelClinica");
+    clinicPanel.style.display = token && ["owner","admin","attendant"].includes(role) ? "inline-block" : "none";
     document.querySelectorAll(".btn-modulo[data-modal]").forEach(button => {
       const ok = allowed(button.dataset.modal); button.classList.toggle("desativo", !ok); button.classList.toggle("ativo", ok);
       button.textContent = ok ? "🔓 Abrir Módulo →" : "🔐 Acessar após Login";
