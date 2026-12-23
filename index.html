@@ -517,20 +517,66 @@
 
 <!-- FICHA PÚBLICA -->
 <div class="modal-overlay" id="modal-ficha-publica">
-  <div class="modal" style="max-width:560px">
+  <div class="modal" style="max-width:620px">
     <div class="modal-header verde">
-      <div><h2>📋 Ficha de Anamnese</h2><p>Link individual, com expiração e uso único</p></div>
+      <div><h2>📋 Ficha Cadastral</h2><p>Preencha sem senha da aplicação</p></div>
       <button class="fechar" onclick="fecharModal('ficha-publica')">✕</button>
     </div>
     <div class="modal-body">
-      <div id="publicIntakeStatus" class="vazio-msg">Abra o link individual recebido da clínica para preencher sua ficha.</div>
+      <form id="publicClientRegistrationForm" style="display:none" onsubmit="salvarCadastroPublico(event)">
+        <p class="hint">A ficha será associada à clínica selecionada. Use apenas seus próprios dados.</p>
+        <div class="form-campo" id="publicClinicChoiceWrap">
+          <label for="publicClinicChoice">Clínica destinatária</label>
+          <select id="publicClinicChoice" required></select>
+        </div>
+        <div class="form-grid">
+          <div class="form-campo" style="grid-column:1/-1">
+            <label for="publicClientName">Nome completo</label>
+            <input id="publicClientName" type="text" maxlength="160" autocomplete="name" required>
+          </div>
+          <div class="form-campo">
+            <label for="publicClientPhone">Telefone para contato</label>
+            <input id="publicClientPhone" type="tel" maxlength="32" autocomplete="tel" required>
+          </div>
+          <div class="form-campo">
+            <label for="publicClientBirth">Data de nascimento</label>
+            <input id="publicClientBirth" type="date" autocomplete="bday">
+          </div>
+          <div class="form-campo">
+            <label for="publicClientCpf">CPF, se necessário</label>
+            <input id="publicClientCpf" type="text" maxlength="14" autocomplete="off">
+          </div>
+          <div class="form-campo">
+            <label for="publicClientGender">Gênero, opcional</label>
+            <select id="publicClientGender">
+              <option value="">Prefiro não informar</option>
+              <option>Feminino</option><option>Masculino</option><option>Outro</option>
+            </select>
+          </div>
+        </div>
+        <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+          <label for="publicWebsite">Deixe este campo vazio</label>
+          <input id="publicWebsite" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <div class="form-acoes">
+          <button type="submit" class="btn-salvar-prof">💾 Salvar ficha</button>
+          <button type="button" class="btn-cancelar" onclick="fecharModal('ficha-publica')">Voltar</button>
+        </div>
+        <p id="publicRegistrationError" class="hint" role="alert"></p>
+      </form>
+      <div id="publicClientSaved" class="sucesso-msg" style="display:none">
+        <strong>✅ Ficha salva</strong>
+        <p id="publicClientSavedMessage" style="margin:10px 0"></p>
+        <button type="button" class="btn-confirmar-ag" onclick="abrirModal('agendar-publico')">🗓️ Continuar para Agendar Avaliação</button>
+      </div>
+      <div id="publicIntakeStatus" class="vazio-msg" style="display:none"></div>
       <form id="publicIntakeForm" style="display:none" onsubmit="salvarAnamnesePublica(event)">
         <div id="questionnaireFields"></div>
         <div class="form-acoes">
           <button type="submit" class="btn-salvar-prof">💾 Salvar respostas</button>
           <button type="button" class="btn btn-success" onclick="confirmarAnamnesePublica()">✅ Confirmar ficha</button>
         </div>
-        <p class="hint">As perguntas e a versão da ficha são definidas pela clínica.</p>
+        <p class="hint">Este questionário clínico permanece em link individual, com expiração e uso único.</p>
       </form>
     </div>
   </div>
@@ -588,37 +634,34 @@
 <div class="modal-overlay" id="modal-agendar-publico">
   <div class="modal">
     <div class="modal-header rosa">
-      <div><h2>🗓️ Agendar Avaliação</h2><p>Somente para cliente cadastrado e profissional ativo</p></div>
+      <div><h2>🗓️ Agendar Avaliação</h2><p>Acesso público protegido por ficha temporária</p></div>
       <button class="fechar" onclick="fecharModal('agendar-publico')">✕</button>
     </div>
     <div class="modal-body">
       <div class="agendar-box">
         <h3>📅 Agende sua Consulta</h3>
-        <p class="sub">Cadastro, expediente e disponibilidade são conferidos pela API da clínica.</p>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">1</span> Cliente cadastrado</div>
-          <div class="input-group" style="margin:0"><label>👤 Cliente</label><select id="agCliente"></select></div></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">0</span> Tipo de consulta</div>
-          <div class="tipos-consulta">
-            <div class="tipo-card" onclick="selecionarTipo(this,'Avaliação')"><span class="ic">🩺</span><strong>Avaliação</strong><span>Primeira consulta</span></div>
-            <div class="tipo-card" onclick="selecionarTipo(this,'Retorno')"><span class="ic">🔄</span><strong>Retorno</strong><span>Reavaliação</span></div>
-            <div class="tipo-card" onclick="selecionarTipo(this,'Outros')"><span class="ic">📋</span><strong>Outros</strong><span>Outra finalidade</span></div>
-          </div></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">0</span> Profissional</div>
+        <p class="sub">A disponibilidade é calculada pela clínica e atualizada pela API.</p>
+        <div class="etapa">
+          <div class="etapa-titulo"><span class="num-etapa">1</span> Ficha cadastral</div>
+          <div id="publicClientStatus" class="hint">Ficha temporária vinculada a esta clínica.</div>
+          <div id="publicClinicNameAg" class="hint"></div>
+        </div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">2</span> Profissional</div>
           <div class="prof-select-grid" id="profSelectGrid"></div></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">4</span> Data</div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">3</span> Data</div>
           <input type="date" class="data-input" id="agData" onchange="atualizarHorariosAg()"></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">5</span> Horário</div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">4</span> Horário</div>
           <div class="info-exp" id="infoExpAg"></div>
-          <div class="horarios" id="horariosAg"><div style="color:var(--cinza);font-size:.9rem">👆 Selecione profissional e data…</div></div></div>
-        <button class="btn-confirmar-ag" onclick="confirmarAgendamentoPublico()">✅ Confirmar Agendamento</button>
+          <div class="horarios" id="horariosAg"><div style="color:var(--cinza);font-size:.9rem">Selecione um profissional e uma data.</div></div></div>
+        <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+          <label for="publicBookingWebsite">Deixe este campo vazio</label>
+          <input id="publicBookingWebsite" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <button id="btnConfirmarAgendamento" class="btn-confirmar-ag" onclick="confirmarAgendamentoPublico()">✅ Confirmar Agendamento</button>
         <div class="sucesso-msg" id="msgAgendamento" style="background:var(--rosa-claro);border-color:var(--rosa);color:#9d174d">
-          <strong>🎉 Agendamento confirmado!</strong>
-          <div id="resumoAg" style="margin-top:12px;background:#fff;padding:14px;border-radius:10px;text-align:left"></div></div>
-      </div>
-      <div class="tabela-wrap">
-        <h4>📋 Agendamentos <span class="contador" id="contadorAg" style="background:#fff;color:var(--rosa)">0</span></h4>
-        <table><thead><tr><th>Cliente</th><th>Telefone</th><th>Tipo</th><th>Profissional</th><th>Data</th><th>Horário</th><th>Status</th><th>Ação</th></tr></thead>
-        <tbody id="tabelaAgendamentos"></tbody></table>
+          <strong>🎉 Agendamento confirmado</strong>
+          <div id="resumoAg" style="margin-top:12px;background:#fff;padding:14px;border-radius:10px;text-align:left;white-space:pre-line"></div>
+        </div>
       </div>
     </div>
   </div>
