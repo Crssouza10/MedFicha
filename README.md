@@ -48,11 +48,17 @@ Para criar uma clínica e seu primeiro proprietário, depois que a migration for
 - PUT /api/v1/public/intake/answers salva respostas validadas.
 - POST /api/v1/public/intake/confirm confirma e consome o link.
 
-Os tokens de ficha são enviados pelo header Authorization, não como segmento de URL. Um frontend futuro pode manter o token em um fragmento de URL e encaminhá-lo ao header. O código de interface atual não está conectado a essas rotas.
+Os tokens de ficha são enviados pelo header Authorization, não como segmento de URL. O frontend mantém o token individual em memória após removê-lo do fragmento da URL. O token bearer de sessão também fica apenas em memória.
+
+## Frontend
+
+O arquivo `index.html` preserva o protótipo visual e carrega `frontend.js`. Configure `window.MEDFICHA_API_BASE` antes do script quando a API usar outra origem. Sem configuração, a página usa a própria origem, ou `http://127.0.0.1:8000` ao ser aberta como arquivo local. Para origem diferente, a API deve permitir a origem em `CORS_ORIGINS`. Consulte [`docs/api-contracts.md`](docs/api-contracts.md).
+
+A interface integra login, seleção de clínica, cadastros, expediente, agendamentos e ficha versionada. O formulário anônimo somente funciona com um link individual válido. Nenhum envio por WhatsApp foi ativado.
 
 ## Verificação
 
-O CI executa Ruff, pytest e a migration inicial em um PostgreSQL efêmero. A migration é destinada à revisão do candidato. Ela não altera produção nem o Postgres do Railway.
+O CI executa Ruff, verificação de sintaxe do JavaScript, pytest e migrations em um PostgreSQL efêmero. As migrations são destinadas à revisão do candidato. Elas não alteram produção nem o Postgres do Railway.
 
 ## Proteção de dados
 
