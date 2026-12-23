@@ -1,0 +1,20 @@
+from pathlib import Path
+
+
+def test_frontend_uses_api_without_demo_records_or_browser_persistence():
+    root = Path(__file__).parents[1]
+    html = (root / "index.html").read_text(encoding="utf-8")
+    script = (root / "frontend.js").read_text(encoding="utf-8")
+    combined = html + script
+
+    assert 'src="frontend.js"' in html
+    assert "/api/v1/auth/login" in script
+    assert "/professionals" in script
+    assert "/appointments" in script
+    assert "/api/v1/public/intake/answers" in script
+    assert "Authorization" in script
+    assert "localStorage" not in combined
+    assert "sessionStorage" not in combined
+    assert "admin</code> / <code>medficha" not in combined
+    assert "Eliane Amorzinho" not in combined
+    assert "João da Silva" not in combined
