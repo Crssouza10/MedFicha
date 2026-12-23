@@ -252,7 +252,7 @@ class PublicAppointmentPayload(BaseModel):
     professional_id: uuid.UUID
     appointment_date: date
     start_time: time
-    duration_minutes: int = Field(default=60, ge=15, le=120)
+    duration_minutes: int = Field(default=60, ge=60, le=60)
     website: str = Field(default="", max_length=200)
 
 
