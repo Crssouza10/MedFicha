@@ -99,6 +99,32 @@ def test_professional_schedule_and_role_permissions(api_client, db_session):
     assert denied.status_code == 403
 
 
+def test_professional_cannot_read_another_professionals_work_days(api_client, db_session):
+    clinic, user = create_member(db_session, role="professional", email="linked-professional@example.test")
+    _, owner = create_member(db_session, email="schedule-owner@example.test")
+    db_session.add(ClinicMembership(clinic_id=clinic.id, user_id=owner.id, role="admin"))
+    own_profile = Professional(clinic_id=clinic.id, user_id=user.id, full_name="Perfil vinculado")
+    other_profile = Professional(clinic_id=clinic.id, full_name="Outro perfil")
+    db_session.add_all([own_profile, other_profile])
+    db_session.flush()
+    db_session.add_all([
+        WorkDay(clinic_id=clinic.id, professional_id=own_profile.id, weekday=0, work_start=time(8), work_end=time(12)),
+        WorkDay(clinic_id=clinic.id, professional_id=other_profile.id, weekday=1, work_start=time(9), work_end=time(13)),
+    ])
+    db_session.commit()
+    headers = auth_headers(api_client, user)
+
+    own = api_client.get(
+        f"/api/v1/clinics/{clinic.id}/professionals/{own_profile.id}/work-days", headers=headers
+    )
+    other = api_client.get(
+        f"/api/v1/clinics/{clinic.id}/professionals/{other_profile.id}/work-days", headers=headers
+    )
+    assert own.status_code == 200
+    assert len(own.json()) == 1
+    assert other.status_code == 403
+
+
 def test_appointments_apply_hours_breaks_and_conflict_guards(api_client, db_session):
     clinic, owner = create_member(db_session, email="appointment-owner@example.test")
     headers = auth_headers(api_client, owner)
