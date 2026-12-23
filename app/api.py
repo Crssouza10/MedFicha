@@ -21,7 +21,6 @@ from app.models import (
 from app.questionnaire import validate_answers
 from app.schemas import (
     AnswersRequest,
-    ClientSummary,
     IntakeConfirmation,
     IntakeLinkRequest,
     IntakeLinkResponse,
@@ -32,33 +31,6 @@ from app.security import hash_token
 
 router = APIRouter(prefix="/api/v1", tags=["clinic data"])
 STAFF_ROLES = ("owner", "admin", "attendant")
-
-
-@router.get("/clinics/{clinic_id}/clients", response_model=list[ClientSummary])
-def list_clients(
-    clinic_id: UUID,
-    identity: Identity = Depends(get_identity),
-    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
-    db: Session = Depends(get_db),
-) -> list[Client]:
-    clients = list(
-        db.scalars(
-            select(Client)
-            .where(Client.clinic_id == clinic_id)
-            .order_by(Client.full_name)
-        )
-    )
-    db.add(
-        AuditEvent(
-            clinic_id=clinic_id,
-            actor_user_id=identity.user.id,
-            action="client.list",
-            object_type="client",
-            details={"count": len(clients), "role": membership.role},
-        )
-    )
-    db.commit()
-    return clients
 
 
 @router.post(
