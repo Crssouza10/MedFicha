@@ -1,0 +1,189 @@
+from datetime import time
+from uuid import UUID
+
+from app.models import Anamnesis, ClinicMembership, Client, Professional, QuestionnaireVersion, WorkDay
+from app.questionnaire import QUESTIONNAIRE_V1
+from tests.helpers import create_member
+
+
+def auth_headers(api_client, user):
+    result = api_client.post(
+        "/api/v1/auth/login",
+        json={"email": user.email, "password": "correct-horse-battery-staple"},
+    )
+    assert result.status_code == 200
+    return {"Authorization": f"Bearer {result.json()['access_token']}"}
+
+
+def schedule(weekday=0, start="08:00", end="17:00"):
+    return {
+        "weekday": weekday,
+        "work_start": start,
+        "work_end": end,
+        "break_start": "12:00",
+        "break_end": "13:00",
+    }
+
+
+def test_memberships_and_client_crud_are_tenant_scoped(api_client, db_session):
+    clinic, owner = create_member(db_session, email="client-owner@example.test")
+    other_clinic, _ = create_member(db_session, email="other-owner@example.test")
+    db_session.add(ClinicMembership(clinic_id=other_clinic.id, user_id=owner.id, role="admin"))
+    db_session.commit()
+    headers = auth_headers(api_client, owner)
+
+    memberships = api_client.get("/api/v1/auth/memberships", headers=headers)
+    assert memberships.status_code == 200
+    assert {item["clinic_id"] for item in memberships.json()} == {str(clinic.id), str(other_clinic.id)}
+
+    created = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/clients",
+        headers=headers,
+        json={"full_name": "Cliente de teste", "gender": "Não informado", "birth_date": "1990-03-14"},
+    )
+    assert created.status_code == 201
+    client_id = created.json()["id"]
+    assert created.json()["gender"] == "Não informado"
+    assert api_client.put(
+        f"/api/v1/clinics/{other_clinic.id}/clients/{client_id}",
+        headers=headers,
+        json={"full_name": "Acesso fora do tenant"},
+    ).status_code == 404
+
+    updated = api_client.put(
+        f"/api/v1/clinics/{clinic.id}/clients/{client_id}",
+        headers=headers,
+        json={"full_name": "Cliente atualizado"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["full_name"] == "Cliente atualizado"
+    assert api_client.delete(f"/api/v1/clinics/{clinic.id}/clients/{client_id}", headers=headers).status_code == 204
+    assert api_client.get(f"/api/v1/clinics/{clinic.id}/clients", headers=headers).json() == []
+    archived = api_client.get(
+        f"/api/v1/clinics/{clinic.id}/clients?include_inactive=true", headers=headers
+    )
+    assert archived.json()[0]["is_active"] is False
+
+
+def test_professional_schedule_and_role_permissions(api_client, db_session):
+    clinic, owner = create_member(db_session, email="professional-owner@example.test")
+    headers = auth_headers(api_client, owner)
+    created = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/professionals",
+        headers=headers,
+        json={"full_name": "Profissional de teste", "work_days": [schedule()]},
+    )
+    assert created.status_code == 201
+    professional_id = created.json()["id"]
+    assert created.json()["work_days"][0]["weekday"] == 0
+
+    replaced = api_client.put(
+        f"/api/v1/clinics/{clinic.id}/professionals/{professional_id}/work-days",
+        headers=headers,
+        json=[schedule(weekday=1, start="09:00", end="18:00")],
+    )
+    assert replaced.status_code == 200
+    assert replaced.json()[0]["weekday"] == 1
+    model = db_session.get(Professional, UUID(professional_id))
+    assert model is not None
+    assert db_session.query(WorkDay).filter_by(professional_id=model.id).one().weekday == 1
+
+    _, attendant = create_member(db_session, role="attendant", email="attendant-test@example.test")
+    db_session.add(ClinicMembership(clinic_id=clinic.id, user_id=attendant.id, role="attendant"))
+    db_session.commit()
+    denied = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/professionals",
+        headers=auth_headers(api_client, attendant),
+        json={"full_name": "Sem autorização"},
+    )
+    assert denied.status_code == 403
+
+
+def test_appointments_apply_hours_breaks_and_conflict_guards(api_client, db_session):
+    clinic, owner = create_member(db_session, email="appointment-owner@example.test")
+    headers = auth_headers(api_client, owner)
+    client_a = Client(clinic_id=clinic.id, full_name="Cliente A")
+    client_b = Client(clinic_id=clinic.id, full_name="Cliente B")
+    professional_a = Professional(clinic_id=clinic.id, full_name="Profissional A")
+    professional_b = Professional(clinic_id=clinic.id, full_name="Profissional B")
+    db_session.add_all([client_a, client_b, professional_a, professional_b])
+    db_session.flush()
+    for professional in (professional_a, professional_b):
+        db_session.add(WorkDay(
+            clinic_id=clinic.id,
+            professional_id=professional.id,
+            weekday=0,
+            work_start=time(8),
+            work_end=time(17),
+            break_start=time(12),
+            break_end=time(13),
+        ))
+    db_session.commit()
+    base = {
+        "client_id": str(client_a.id),
+        "professional_id": str(professional_a.id),
+        "appointment_type": "Avaliação",
+        "appointment_date": "2030-01-07",
+        "start_time": "09:00",
+        "duration_minutes": 60,
+    }
+    created = api_client.post(f"/api/v1/clinics/{clinic.id}/appointments", headers=headers, json=base)
+    assert created.status_code == 201
+    appointment_id = created.json()["id"]
+    prof_conflict = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/appointments", headers=headers,
+        json={**base, "client_id": str(client_b.id), "start_time": "09:30"},
+    )
+    assert prof_conflict.status_code == 409
+    client_conflict = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/appointments", headers=headers,
+        json={**base, "professional_id": str(professional_b.id)},
+    )
+    assert client_conflict.status_code == 409
+    break_conflict = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/appointments", headers=headers,
+        json={**base, "client_id": str(client_b.id), "professional_id": str(professional_b.id), "start_time": "12:00"},
+    )
+    assert break_conflict.status_code == 422
+    cancelled = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/appointments/{appointment_id}/cancel", headers=headers
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    reused = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/appointments", headers=headers,
+        json={**base, "client_id": str(client_b.id)},
+    )
+    assert reused.status_code == 201
+
+
+def test_attendant_can_list_anamnesis_status_but_not_read_answers(api_client, db_session):
+    clinic, owner = create_member(db_session, email="anamnesis-owner@example.test")
+    client = Client(clinic_id=clinic.id, full_name="Cliente ficha teste")
+    questionnaire = QuestionnaireVersion(
+        clinic_id=clinic.id,
+        version=1,
+        title=QUESTIONNAIRE_V1["title"],
+        schema_json=QUESTIONNAIRE_V1,
+        is_published=True,
+    )
+    db_session.add_all([client, questionnaire])
+    db_session.flush()
+    item = Anamnesis(
+        clinic_id=clinic.id,
+        client_id=client.id,
+        questionnaire_version_id=questionnaire.id,
+        created_by_user_id=owner.id,
+        status="confirmed",
+        answers_json={"hiv": False},
+    )
+    db_session.add(item)
+    _, attendant = create_member(db_session, role="attendant", email="ficha-attendant@example.test")
+    db_session.add(ClinicMembership(clinic_id=clinic.id, user_id=attendant.id, role="attendant"))
+    db_session.commit()
+    headers = auth_headers(api_client, attendant)
+    summary = api_client.get(f"/api/v1/clinics/{clinic.id}/anamneses", headers=headers)
+    assert summary.status_code == 200
+    assert summary.json()[0]["status"] == "confirmed"
+    denied = api_client.get(f"/api/v1/clinics/{clinic.id}/anamneses/{item.id}", headers=headers)
+    assert denied.status_code == 403
