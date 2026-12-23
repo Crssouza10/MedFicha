@@ -169,7 +169,7 @@
       if(body.birth_date)lines.push("Nascimento: "+dateLabel(body.birth_date));
       if(body.cpf)lines.push("CPF: "+body.cpf);
       if(body.gender)lines.push("Gênero: "+body.gender);
-      document.getElementById("publicClientReviewSummary").textContent=lines.join("\\n");
+      document.getElementById("publicClientReviewSummary").textContent=lines.join("\n");
       document.getElementById("publicClientEntryFields").style.display="none";
       document.getElementById("publicClientReview").style.display="block";
       publicRegistrationReview=true;
