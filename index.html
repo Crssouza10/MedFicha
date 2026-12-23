@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MedFicha — Gestão Completa para Clínicas</title>
+<title>MedFicha — Protótipo visual</title>
 <style>
   :root{
     --azul:#1565d8; --azul-escuro:#0d3b8c; --azul-claro:#e8f1fd;
@@ -37,6 +37,7 @@
   .btn-agendar:hover{background:#db2777}
   .btn-sair{background:#fee2e2;color:var(--vermelho);padding:10px 16px;font-size:.88rem}
 
+  .prototype-warning{background:#fff7ed;color:#9a3412;border-bottom:1px solid #fed7aa;padding:12px 20px;text-align:center;font-weight:800}
   .hero{background:linear-gradient(135deg,var(--azul-escuro) 0%,var(--azul) 60%,#3b82f6 100%);
         color:#fff;padding:70px 0 95px;text-align:center;position:relative;overflow:hidden}
   .hero::after{content:"";position:absolute;bottom:-60px;left:50%;transform:translateX(-50%);
@@ -305,15 +306,16 @@
     </div>
   </div>
 </nav>
+<div class="prototype-warning" role="status">Protótipo visual sem conexão com a API. Não insira dados pessoais ou de saúde.</div>
 
 <header class="hero">
   <div class="container">
-    <h1><mark>MedFicha</mark> — o sistema completo da sua clínica</h1>
-    <p>Ficha de anamnese por voz, agendamento inteligente e gestão de profissionais — tudo em um só lugar, 100% gratuito.</p>
+    <h1><mark>MedFicha</mark> — protótipo da plataforma clínica</h1>
+    <p>Fundação técnica em desenvolvimento. Os fluxos clínicos ainda não estão conectados ao backend.</p>
     <div class="selos">
-      <div>🎤 Ficha por voz</div>
-      <div>🗓️ Agendamento livre</div>
-      <div>🔐 Níveis de acesso</div>
+      <div>📋 Questionário versionado</div>
+      <div>🗓️ Agenda em planejamento</div>
+      <div>🔐 API em desenvolvimento</div>
     </div>
   </div>
 </header>
@@ -505,9 +507,7 @@
         <div class="login-campo"><label>🔑 Senha</label><input type="password" id="loginPass" placeholder="Digite sua senha"></div>
         <button class="btn btn-primary" style="width:100%;padding:15px" onclick="fazerLogin()">Entrar no Sistema</button>
         <div class="login-hint">
-          💡 <strong>Demonstração:</strong><br>
-          🧑‍💼 Atendente (Nível 1): <code>admin</code> / <code>medficha</code> — acesso total<br>
-          🙋 Cliente (Nível 2): <code>cliente</code> / <code>123</code> — somente leitura da própria ficha
+          🔒 A autenticação real será conectada à API após a revisão da fundação. Não use credenciais reais neste protótipo.
         </div>
       </div>
     </div>
@@ -531,7 +531,7 @@
         <button class="btn btn-success" style="width:100%;max-width:400px;padding:16px;font-size:1.05rem" onclick="gerarFichaPublica()">📲 Enviar Ficha para Mim</button>
         <div class="sucesso-msg" id="msgPublica"><strong>✅ Sua ficha foi gerada!</strong>
           <div class="link-ficha" id="linkPublica"></div>
-          <button class="btn btn-success" style="margin-top:12px;width:100%" onclick="mostrarToast('🎤 Abrindo ficha por voz...')">🎤 Começar a Preencher</button></div>
+          <button class="btn btn-success" style="margin-top:12px;width:100%" onclick="backendUnavailable()">🎤 Começar a Preencher</button></div>
       </div>
     </div>
   </div>
@@ -580,22 +580,7 @@
     </div>
     <div class="modal-body">
       <span class="badge-leitura">🔒 Você visualiza apenas seus próprios dados. Para alterações, procure a recepção.</span>
-      <div class="ficha-card" style="border-color:var(--verde)">
-        <div class="ficha-topo"><div class="ficha-info"><h4>👤 Eliane Amorzinho</h4><div class="meta">🆔 C1 • 📱 (61) 99151-5379</div></div>
-          <span class="status-tag confirmada">✅ Cadastrada</span></div>
-        <div class="ficha-dados">
-          <div class="dado-item"><strong>Nascimento</strong><span>15/03/1958</span></div>
-          <div class="dado-item"><strong>Gênero</strong><span>Feminino</span></div>
-          <div class="dado-item"><strong>CPF</strong><span>123.456.789-00</span></div>
-          <div class="dado-item"><strong>Alergias</strong><span>Nenhuma</span></div></div>
-        <div class="ficha-queixa"><strong>🩺 Queixa Principal</strong><p>Dores constantes na lombar e dificuldade para dormir.</p></div>
-        <div class="ficha-queixa" style="background:var(--verde-claro);border-left-color:var(--verde)">
-          <strong style="color:var(--verde)">📋 Histórico</strong><p>Hipertensão controlada, cirurgia de joelho em 2019.</p></div>
-        <div class="ficha-acoes">
-          <button class="btn-pdf" onclick="mostrarToast('📄 Gerando PDF da sua ficha...')">📄 Baixar Minha Ficha (PDF)</button>
-          <button class="btn-modulo agendar" style="margin:0;max-width:220px" onclick="fecharModal('minha-ficha');abrirModal('agendar-publico')">🗓️ Agendar Avaliação</button>
-        </div>
-      </div>
+      <div class="vazio-msg">Nenhuma ficha está vinculada. A API ainda não está conectada.</div>
     </div>
   </div>
 </div>
@@ -604,7 +589,7 @@
 <div class="modal-overlay" id="modal-agendar-publico">
   <div class="modal">
     <div class="modal-header rosa">
-      <div><h2>🗓️ Agendar Avaliação</h2><p>Agende sem precisar de login</p></div>
+      <div><h2>🗓️ Agendar Avaliação</h2><p>Agendamento de demonstração, ainda sem conexão com a API</p></div>
       <button class="fechar" onclick="fecharModal('agendar-publico')">✕</button>
     </div>
     <div class="modal-body">
@@ -616,13 +601,13 @@
             <div class="input-group" style="margin:0"><label>👤 Nome completo</label><input type="text" id="agNome" placeholder="Ex: Maria da Silva"></div>
             <div class="input-group" style="margin:0"><label>📱 WhatsApp</label><input type="tel" id="agTel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
           </div></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">2</span> Tipo de consulta</div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">0</span> Tipo de consulta</div>
           <div class="tipos-consulta">
             <div class="tipo-card" onclick="selecionarTipo(this,'Avaliação')"><span class="ic">🩺</span><strong>Avaliação</strong><span>Primeira consulta</span></div>
             <div class="tipo-card" onclick="selecionarTipo(this,'Retorno')"><span class="ic">🔄</span><strong>Retorno</strong><span>Reavaliação</span></div>
             <div class="tipo-card" onclick="selecionarTipo(this,'Outros')"><span class="ic">📋</span><strong>Outros</strong><span>Outra finalidade</span></div>
           </div></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">3</span> Profissional</div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">0</span> Profissional</div>
           <div class="prof-select-grid" id="profSelectGrid"></div></div>
         <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">4</span> Data</div>
           <input type="date" class="data-input" id="agData" onchange="atualizarHorariosAg()"></div>
@@ -741,17 +726,8 @@
         <button class="aba" onclick="trocarAba('agenda-cliente','marcar',this)">📅 Marcar Consulta</button>
       </div>
       <div class="conteudo-aba ativo" id="agenda-cliente-ficha">
-        <div class="agenda-box"><h3>📋 Ficha — Eliane Amorzinho</h3>
-          <div class="ficha-card" style="border-color:var(--verde)">
-            <div class="ficha-topo"><div class="ficha-info"><h4>👤 Eliane Amorzinho</h4><div class="meta">🆔 ANM-7X9K2 • 📱 (61) 99151-5379</div></div>
-              <span class="status-tag confirmada">✅ Confirmada</span></div>
-            <div class="ficha-dados">
-              <div class="dado-item"><strong>Nascimento</strong><span>15/03/1958</span></div>
-              <div class="dado-item"><strong>CPF</strong><span>123.456.789-00</span></div>
-              <div class="dado-item"><strong>Alergias</strong><span>Nenhuma</span></div></div>
-            <div class="ficha-queixa"><strong>🩺 Queixa Principal</strong><p>Dores constantes na lombar e dificuldade para dormir.</p></div>
-            <button class="btn btn-success" style="width:100%;padding:14px">📄 Baixar Ficha em PDF</button>
-          </div></div>
+        <div class="agenda-box"><h3>📋 Ficha de Anamnese</h3>
+          <div class="vazio-msg">Nenhuma ficha está vinculada. A API ainda não está conectada.</div></div>
       </div>
       <div class="conteudo-aba" id="agenda-cliente-marcar">
         <div class="agenda-box"><h3>📅 Marcar Consulta</h3>
@@ -788,10 +764,7 @@
           <div class="dia-semana" style="background:#fee2e2;border:2px solid var(--vermelho)"><strong>DOM</strong><span>28</span></div>
         </div>
         <h4 style="color:var(--verde);margin:16px 0 10px">📋 Próximas Consultas</h4>
-        <div class="consulta-item"><div><span class="cliente">👤 Eliane Amorzinho</span><br><small style="color:var(--cinza)">🩺 Avaliação • Fisioterapia</small></div>
-          <div style="text-align:right"><span class="hora">🕐 Ter 23/12 - 09:00</span><br><small style="color:var(--verde)">✅ Confirmada</small></div></div>
-        <div class="consulta-item"><div><span class="cliente">👤 João da Silva</span><br><small style="color:var(--cinza)">🔄 Retorno • Geriatria</small></div>
-          <div style="text-align:right"><span class="hora">🕐 Ter 23/12 - 14:00</span><br><small style="color:var(--laranja)">⏳ Pendente</small></div></div>
+        <div class="vazio-msg">Nenhum agendamento disponível no protótipo.</div>
       </div>
     </div>
   </div>
@@ -800,49 +773,24 @@
 <div class="toast" id="toast"></div>
 
 <footer>
-  <p>© 2026 <strong>MedFicha</strong> • 7 Módulos • Níveis de Acesso • Feito com 💙 no Brasil</p>
+  <p>© 2026 <strong>MedFicha</strong> • Protótipo visual • API em desenvolvimento</p>
 </footer>
 
 <script>
   // ===== ESTADO =====
-  let papel = sessionStorage.getItem('medficha_papel') || null; // 'atendente' | 'cliente'
+  let papel = null;
   let agendamentoAtual = { tipo:null, profId:null, horario:null };
-
-  // ===== MOCK =====
-  let fichas=[
-    {id:'ANM-7X9K2',telefone:'(61) 99151-5379',nome:'Eliane Amorzinho',nascimento:'15/03/1958',cpf:'123.456.789-00',queixa:'Dores na lombar.',alergias:'Nenhuma',status:'preenchida',criado_em:'21/12/2026 10:34',salva:false},
-    {id:'ANM-3M8P1',telefone:'(61) 98888-7777',nome:'João da Silva',nascimento:'22/07/1965',cpf:'987.654.321-00',queixa:'Falta de ar.',alergias:'Dipirona',status:'preenchida',criado_em:'21/12/2026 09:12',salva:false},
-    {id:'ANM-5R2T9',telefone:'(61) 97777-6666',nome:'Maria das Graças',nascimento:'08/11/1952',cpf:'456.789.123-00',queixa:'Tonturas.',alergias:'Nenhuma',status:'confirmada',criado_em:'20/12/2026 16:48',salva:true}
-  ];
-  let profissionais = JSON.parse(localStorage.getItem('profissionais')||'null') || [
-    {id:'P1',nome:'Dr. Carlos Silva',telefone:'(61) 99999-0001',dias:['SEG','TER','QUA','QUI','SEX'],expediente:'08:00 às 17:00',intervalo:'12:00 às 13:00',horaIni:'08:00',horaFim:'17:00',intIni:'12:00',intFim:'13:00'},
-    {id:'P2',nome:'Dra. Ana Souza',telefone:'(61) 99999-0002',dias:['SEG','QUA','SEX'],expediente:'09:00 às 18:00',intervalo:'13:00 às 14:00',horaIni:'09:00',horaFim:'18:00',intIni:'13:00',intFim:'14:00'}
-  ];
-  let clientes = JSON.parse(localStorage.getItem('clientes')||'null') || [
-    {id:'C1',nome:'Eliane Amorzinho',telefone:'(61) 99151-5379',nascimento:'15/03/1958',cpf:'123.456.789-00',genero:'Feminino'},
-    {id:'C2',nome:'João da Silva',telefone:'(61) 98888-7777',nascimento:'22/07/1965',cpf:'987.654.321-00',genero:'Masculino'}
-  ];
-  let agendamentos = JSON.parse(localStorage.getItem('agendamentos')||'null') || [
-    {id:'AG1',cliente:'Eliane Amorzinho',telefone:'(61) 99151-5379',tipo:'Avaliação',profissional:'Dr. Carlos Silva',data:'2026-12-23',horario:'09:00',status:'confirmado'},
-    {id:'AG2',cliente:'João da Silva',telefone:'(61) 98888-7777',tipo:'Retorno',profissional:'Dr. Carlos Silva',data:'2026-12-23',horario:'14:00',status:'pendente'}
-  ];
-  const salvar=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+  let fichas = [];
+  let profissionais = [];
+  let clientes = [];
+  let agendamentos = [];
+  const salvar = () => {};
+  const backendUnavailable = () => mostrarToast('API ainda não conectada. Não salve dados pessoais neste protótipo.', 'vermelho');
   const pm=h=>{const[a,b]=h.split(':').map(Number);return a*60+b;};
 
   // ===== LOGIN / NÍVEIS =====
-  function fazerLogin(){
-    const u=document.getElementById('loginUser').value.trim(), s=document.getElementById('loginPass').value;
-    if(u==='admin'&&s==='medficha') papel='atendente';
-    else if(u==='cliente'&&s==='123') papel='cliente';
-    else{ mostrarToast('❌ Usuário ou senha inválidos!','vermelho'); return; }
-    sessionStorage.setItem('medficha_papel',papel);
-    fecharModal('login'); atualizarAcesso();
-    mostrarToast(papel==='atendente'?'🔓 Login Atendente — acesso total!':'👁️ Login Cliente — somente leitura.','azul');
-  }
-  function sair(){
-    papel=null; sessionStorage.removeItem('medficha_papel');
-    atualizarAcesso(); mostrarToast('🔒 Sessão encerrada.','vermelho');
-  }
+  function fazerLogin(){backendUnavailable();}
+  function sair(){papel=null;atualizarAcesso();backendUnavailable();}
   function atualizarAcesso(){
     const btnNav=document.getElementById('btnLoginNav'), btnSair=document.getElementById('btnSair'), btnMF=document.getElementById('btnMinhaFicha');
     if(papel==='atendente'){
@@ -896,23 +844,11 @@
   }
 
   // ===== FICHA PÚBLICA / ATENDENTE =====
-  function gerarFichaPublica(){
-    const tel=document.getElementById('telPublico').value;
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    const c='ANM-'+Math.random().toString(36).substring(2,7).toUpperCase();
-    document.getElementById('linkPublica').textContent='https://medficha.vercel.app/ficha/'+c;
-    document.getElementById('msgPublica').classList.add('ativo');
-    mostrarToast('✅ Ficha '+c+' gerada!');
-  }
-  function enviarFicha(){
-    const tel=document.getElementById('telefone-cad').value;
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    const c='ANM-'+Math.random().toString(36).substring(2,7).toUpperCase();
-    document.getElementById('linkFicha-cad').textContent='https://medficha.vercel.app/ficha/'+c;
-    document.getElementById('msgSucesso-cad').classList.add('ativo');
-    mostrarToast('✅ Ficha criada: '+c);
-  }
-  function copiarLink(){navigator.clipboard.writeText(document.getElementById('linkFicha-cad').textContent).then(()=>mostrarToast('📋 Copiado!'));}
+  function gerarFichaPublica(){backendUnavailable();}
+
+  function enviarFicha(){backendUnavailable();}
+
+  function copiarLink(){backendUnavailable();}
   function renderizarFichas(){
     const f=document.getElementById('filtro-cad').value;
     const l=document.getElementById('listaFichas-cad');
@@ -927,31 +863,14 @@
           <div class="dado-item"><strong>Alergias</strong><span>${x.alergias}</span></div></div>
         <div class="ficha-queixa"><strong>🩺 Queixa</strong><p>${x.queixa}</p></div>
         <div class="ficha-acoes"><button class="btn-salvar" onclick="salvarFicha('${x.id}')">${x.salva?'✅ Salvo':'💾 Salvar'}</button>
-        <button class="btn-pdf" onclick="mostrarToast('📄 Gerando PDF...')">📄 PDF</button></div>
+        <button class="btn-pdf" onclick="backendUnavailable()">📄 PDF</button></div>
       </div>`).join('');
   }
-  function salvarFicha(id){const f=fichas.find(x=>x.id===id);f.salva=true;f.status='confirmada';renderizarFichas();
-    document.getElementById('badge-cadastro').textContent=fichas.filter(x=>!x.salva).length;mostrarToast('✅ Ficha salva!');}
+  function salvarFicha(){backendUnavailable();}
 
-  // ===== CRUD CLIENTES (NÍVEL 1) =====
-  function novoCliente(){
-    document.getElementById('formCli').classList.add('ativo');
-    document.getElementById('formCliTitulo').textContent='➕ Cadastrar Novo Cliente';
-    ['cliId','cliNome','cliTel','cliCpf'].forEach(i=>document.getElementById(i).value='');
-    document.getElementById('cliNasc').value=''; document.getElementById('cliGenero').value='';
-  }
   function cancelarCli(){document.getElementById('formCli').classList.remove('ativo');}
-  function salvarCliente(){
-    const nome=document.getElementById('cliNome').value.trim(),tel=document.getElementById('cliTel').value.trim(),
-    nasc=document.getElementById('cliNasc').value,cpf=document.getElementById('cliCpf').value.trim(),
-    gen=document.getElementById('cliGenero').value,idE=document.getElementById('cliId').value;
-    if(!nome){alert('⚠️ Informe o nome!');return;}
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    const r={id:idE||'C'+Date.now(),nome,telefone:tel,nascimento:nasc||'—',cpf:cpf||'—',genero:gen||'—'};
-    if(idE){const ix=clientes.findIndex(c=>c.id===idE);if(ix>=0)clientes[ix]=r;mostrarToast('✏️ Cliente atualizado!','azul');}
-    else{clientes.push(r);mostrarToast('✅ Cliente cadastrado!','azul');}
-    salvar('clientes',clientes); renderizarClientes(); cancelarCli();
-  }
+  function salvarCliente(){backendUnavailable();}
+
   function editarCliente(id){
     const c=clientes.find(x=>x.id===id);if(!c)return;
     document.getElementById('formCli').classList.add('ativo');
@@ -961,12 +880,8 @@
     document.getElementById('cliGenero').value=c.genero;
     if(c.nascimento!=='—'){const[a,b,d]=c.nascimento.split('/');document.getElementById('cliNasc').value=d+'-'+b+'-'+a;}
   }
-  function excluirCliente(id){
-    const c=clientes.find(x=>x.id===id);
-    if(!confirm('🗑️ Excluir o cliente "'+c.nome+'"?'))return;
-    clientes=clientes.filter(x=>x.id!==id);
-    salvar('clientes',clientes); renderizarClientes(); mostrarToast('🗑️ Cliente excluído.','vermelho');
-  }
+  function excluirCliente(){backendUnavailable();}
+
   function renderizarClientes(){
     const tb=document.getElementById('tabelaCli');
     document.getElementById('contadorCli').textContent=clientes.length;
@@ -1019,33 +934,8 @@
     document.querySelectorAll('#horariosAg .horario').forEach(x=>x.classList.remove('selecionado'));
     el.classList.add('selecionado'); agendamentoAtual.horario=h;
   }
-  function confirmarAgendamentoPublico(){
-    const nome=document.getElementById('agNome').value.trim(),tel=document.getElementById('agTel').value.trim(),data=document.getElementById('agData').value;
-    if(!nome){alert('⚠️ Informe seu nome!');return;}
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    if(!agendamentoAtual.tipo){alert('⚠️ Selecione o tipo de consulta!');return;}
-    if(!agendamentoAtual.profId){alert('⚠️ Selecione o profissional!');return;}
-    if(!data){alert('⚠️ Selecione a data!');return;}
-    if(!agendamentoAtual.horario){alert('⚠️ Selecione o horário!');return;}
-    const p=profissionais.find(x=>x.id===agendamentoAtual.profId);
-    agendamentos.push({id:'AG'+Date.now(),cliente:nome,telefone:tel,tipo:agendamentoAtual.tipo,profissional:p.nome,data,horario:agendamentoAtual.horario,status:'confirmado'});
-    salvar('agendamentos',agendamentos);
-    const df=new Date(data+'T12:00:00').toLocaleDateString('pt-BR');
-    document.getElementById('resumoAg').innerHTML=`
-      <div class="resumo-linha"><strong>👤 Cliente:</strong><span>${nome}</span></div>
-      <div class="resumo-linha"><strong>🩺 Tipo:</strong><span>${agendamentoAtual.tipo}</span></div>
-      <div class="resumo-linha"><strong>👨‍⚕️ Profissional:</strong><span>${p.nome}</span></div>
-      <div class="resumo-linha"><strong>📅 Data:</strong><span>${df}</span></div>
-      <div class="resumo-linha"><strong>🕐 Horário:</strong><span>${agendamentoAtual.horario}</span></div>`;
-    document.getElementById('msgAgendamento').classList.add('ativo');
-    renderizarTabelaAgendamentos(); renderizarAgendamentosAdmin();
-    mostrarToast('🎉 Agendamento confirmado!','rosa');
-    agendamentoAtual={tipo:null,profId:null,horario:null};
-    document.getElementById('agNome').value='';document.getElementById('agTel').value='';document.getElementById('agData').value='';
-    document.querySelectorAll('.tipo-card,.prof-card').forEach(c=>c.classList.remove('selecionado'));
-    document.getElementById('horariosAg').innerHTML='<div style="color:var(--cinza);font-size:.9rem">👆 Selecione profissional e data…</div>';
-    document.getElementById('infoExpAg').classList.remove('ativo');
-  }
+  function confirmarAgendamentoPublico(){backendUnavailable();}
+
   function renderizarTabelaAgendamentos(){
     const tb=document.getElementById('tabelaAgendamentos');
     document.getElementById('contadorAg').textContent=agendamentos.length;
@@ -1060,12 +950,8 @@
         <td><span class="status-ag ${a.status}">${a.status==='confirmado'?'✅ Confirmado':'⏳ Pendente'}</span></td>
         <td><button class="btn-cancelar-ag" onclick="cancelarAgendamento('${a.id}')">🗑️ Cancelar</button></td></tr>`;}).join('');
   }
-  function cancelarAgendamento(id){
-    if(!confirm('🗑️ Cancelar este agendamento?'))return;
-    agendamentos=agendamentos.filter(a=>a.id!==id);
-    salvar('agendamentos',agendamentos);
-    renderizarTabelaAgendamentos(); renderizarAgendamentosAdmin(); mostrarToast('🗑️ Cancelado.','vermelho');
-  }
+  function cancelarAgendamento(){backendUnavailable();}
+
   function renderizarAgendamentosAdmin(){
     const tb=document.getElementById('tabelaAgendamentosAdmin');
     const b=document.getElementById('badge-ag'); if(b)b.textContent=agendamentos.length;
@@ -1091,22 +977,8 @@
     document.querySelectorAll('#diasCheck input').forEach(c=>c.checked=false);
   }
   function cancelarForm(){document.getElementById('formProf').classList.remove('ativo');}
-  function salvarProfissional(){
-    const nome=document.getElementById('profNome').value.trim(),tel=document.getElementById('profTel').value.trim(),
-    ini=document.getElementById('profHoraIni').value,fim=document.getElementById('profHoraFim').value,
-    iI=document.getElementById('profIntIni').value,iF=document.getElementById('profIntFim').value,
-    dias=[...document.querySelectorAll('#diasCheck input:checked')].map(c=>c.value),idE=document.getElementById('profId').value;
-    if(!nome){alert('⚠️ Informe o nome!');return;}
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    if(!dias.length){alert('⚠️ Selecione ao menos um dia!');return;}
-    if(fim<=ini){alert('⚠️ Horário final deve ser maior que o inicial!');return;}
-    if(!iI||!iF||iF<=iI){alert('⚠️ Intervalo inválido!');return;}
-    if(pm(iI)<pm(ini)||pm(iF)>pm(fim)){alert('⚠️ O intervalo deve estar DENTRO do expediente!');return;}
-    const r={id:idE||'P'+Date.now(),nome,telefone:tel,dias,expediente:ini+' às '+fim,intervalo:iI+' às '+iF,horaIni:ini,horaFim:fim,intIni:iI,intFim:iF};
-    if(idE){const ix=profissionais.findIndex(p=>p.id===idE);if(ix>=0)profissionais[ix]=r;mostrarToast('✏️ Atualizado!','roxo');}
-    else{profissionais.push(r);mostrarToast('✅ Cadastrado!','roxo');}
-    salvar('profissionais',profissionais); renderizarProfissionais(); cancelarForm();
-  }
+  function salvarProfissional(){backendUnavailable();}
+
   function editarProfissional(id){
     const p=profissionais.find(x=>x.id===id);if(!p)return;
     document.getElementById('formProf').classList.add('ativo');
@@ -1117,12 +989,8 @@
     document.getElementById('profIntFim').value=p.intFim;
     document.querySelectorAll('#diasCheck input').forEach(c=>c.checked=p.dias.includes(c.value));
   }
-  function excluirProfissional(id){
-    const p=profissionais.find(x=>x.id===id);
-    if(!confirm('🗑️ Excluir "'+p.nome+'"?'))return;
-    profissionais=profissionais.filter(x=>x.id!==id);
-    salvar('profissionais',profissionais); renderizarProfissionais(); mostrarToast('🗑️ Excluído.','vermelho');
-  }
+  function excluirProfissional(){backendUnavailable();}
+
   function renderizarProfissionais(){
     const tb=document.getElementById('tabelaProf');
     document.getElementById('contadorProf').textContent=profissionais.length;
@@ -1157,11 +1025,8 @@
       s.bloq?'<div class="horario intervalo">'+s.h+' 🍽️</div>':'<div class="horario" onclick="selecionarHorario(this)">'+s.h+'</div>').join('');
   }
   function selecionarHorario(el){document.querySelectorAll('.horario').forEach(h=>h.classList.remove('selecionado'));el.classList.add('selecionado');}
-  function confirmarAgendamento(){
-    const h=document.querySelector('#horariosDisp .horario.selecionado');
-    if(!document.getElementById('profSelecionado').textContent.includes('✅')||!h){alert('⚠️ Selecione profissional e horário!');return;}
-    mostrarToast('✅ Consulta agendada para '+h.textContent+'!');setTimeout(()=>fecharModal('agenda-cliente'),1400);
-  }
+  function confirmarAgendamento(){backendUnavailable();}
+
 
   function mostrarToast(msg,tipo){const t=document.getElementById('toast');t.textContent=msg;t.className='toast ativo'+(tipo?' '+tipo:'');setTimeout(()=>t.classList.remove('ativo'),3000);}
   const obs=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('visivel');}),{threshold:.1});
