@@ -1,6 +1,6 @@
 # Correspondência da ficha de anamnese
 
-A ficha mantém os IDs estáveis do questionário versão 1 em `app/questionnaire.py`. As respostas completas são gravadas em `anamneses.answers_json` e associadas a `anamneses.questionnaire_version_id`. Os dados de identificação indicados abaixo também alimentam a tabela `clients`.
+A ficha mantém os IDs estáveis do questionário versão 1 em `app/questionnaire.py`, reutilizados na versão 2. As respostas completas são gravadas em `anamneses.answers_json` e associadas a `anamneses.questionnaire_version_id`. Os dados de identificação indicados abaixo também alimentam a tabela `clients`.
 
 | Página | Pergunta original | ID versionado | Persistência |
 |---|---|---|---|
@@ -57,8 +57,9 @@ A ficha mantém os IDs estáveis do questionário versão 1 em `app/questionnair
 
 ## Regras de integração
 
-- Os 50 IDs acima formam o esquema da versão 1 e são validados pela API. Nenhuma pergunta clínica é descartada.
-- Nome e telefone são os campos necessários para criar um registro utilizável e liberar o token de agendamento. Os demais campos continuam opcionais.
+- Os 50 IDs acima formam o esquema da versão 1 e são preservados na versão 2. Nenhuma pergunta clínica é descartada.
+- A versão 1 permanece com o esquema histórico original. Na versão 2, os nove dados pessoais listados em [questionnaire-v2.md](questionnaire-v2.md) são obrigatórios. As perguntas clínicas permanecem opcionais.
+- Nome, endereço, telefone, e-mail, CPF, CEP, cidade e nascimento são normalizados e validados no servidor. A data da ficha é definida pelo fuso da clínica.
 - O cadastro público salva `clients`, `anamneses`, `public_booking_tokens` e a auditoria na mesma transação.
 - A clínica vem do ID do fluxo e é verificada no servidor. As referências compostas de clínica e cliente permanecem ativas.
 - CPF repetido ou repetição exata de nome e telefone recebe conflito genérico. A interface nunca pesquisa ou lê cadastros existentes sem autenticação.

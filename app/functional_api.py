@@ -1,9 +1,10 @@
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -140,13 +141,19 @@ def list_clients(
     term = (search or "").strip()
     if term:
         pattern = f"%{term}%"
-        query = query.where(
-            or_(
-                Client.full_name.ilike(pattern),
-                Client.cpf.ilike(pattern),
-                Client.phone.ilike(pattern),
+        digits = re.sub(r"\D", "", term)
+        if digits.startswith("55") and len(digits) == 13:
+            digits = digits[2:]
+        normalized_cpf = func.replace(func.replace(func.replace(Client.cpf, ".", ""), "-", ""), " ", "")
+        normalized_phone = Client.phone
+        for separator in ("+", "(", ")", "-", ".", " "):
+            normalized_phone = func.replace(normalized_phone, separator, "")
+        matches = [Client.full_name.ilike(pattern), Client.cpf.ilike(pattern), Client.phone.ilike(pattern)]
+        if digits:
+            matches.extend(
+                [normalized_cpf.ilike(f"%{digits}%"), normalized_phone.ilike(f"%{digits}%")]
             )
-        )
+        query = query.where(or_(*matches))
     values = list(db.scalars(query.order_by(Client.full_name).limit(500)))
     _audit(
         db,

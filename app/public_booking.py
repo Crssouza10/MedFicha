@@ -24,7 +24,7 @@ from app.models import (
     utc_now,
 )
 from app.public_rate_limit import public_rate_limiter
-from app.questionnaire import validate_answers
+from app.questionnaire import clinic_today, normalize_personal_answers, validate_answers
 from app.schemas import (
     AppointmentPayload,
     AppointmentResponse,
@@ -62,6 +62,11 @@ def _public_clinic_or_404(db: Session, clinic_id: UUID) -> Clinic:
     if clinic is None:
         raise HTTPException(status_code=404, detail="Clínica pública não encontrada.")
     return clinic
+
+
+def _national_phone_digits(value: str | None) -> str:
+    digits = "".join(character for character in value or "" if character.isdigit())
+    return digits[2:] if digits.startswith("55") and len(digits) == 13 else digits
 
 
 def _booking_context(
@@ -236,12 +241,13 @@ def read_public_questionnaire(
     public_rate_limiter.check_request(
         request, "public-questionnaire", limit=90, window_seconds=900
     )
-    _public_clinic_or_404(db, clinic_id)
+    clinic = _public_clinic_or_404(db, clinic_id)
     questionnaire = _published_questionnaire(db, clinic_id)
     return PublicQuestionnaireResponse(
         questionnaire_version=questionnaire.version,
         title=questionnaire.title,
         questionnaire_schema=questionnaire.schema_json,
+        clinic_date=clinic_today(clinic.timezone_name),
     )
 
 
@@ -265,11 +271,11 @@ def register_public_client(
 
     questionnaire = _published_questionnaire(db, clinic.id)
     try:
-        validate_answers(questionnaire.schema_json, payload.answers)
+        today = clinic_today(clinic.timezone_name)
+        answers = normalize_personal_answers(payload.answers, clinic_date=today, require_all=True)
+        validate_answers(questionnaire.schema_json, answers, require_personal=True)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    answers = payload.answers
     full_name = str(answers.get("nome") or "").strip()
     phone = str(answers.get("telefone") or "").strip()
     if len(full_name) < 2 or len(full_name) > 160 or not phone:
@@ -277,8 +283,8 @@ def register_public_client(
             status_code=422,
             detail="Informe nome e telefone para criar o cadastro do cliente.",
         )
-    phone_digits = "".join(character for character in phone if character.isdigit())
-    if not 8 <= len(phone_digits) <= 15 or len(phone) > 32:
+    phone_digits = _national_phone_digits(phone)
+    if len(phone_digits) != 11 or len(phone) > 32:
         raise HTTPException(status_code=422, detail="Informe um telefone válido.")
     public_rate_limiter.check_key(
         "client-registration-phone",
@@ -291,9 +297,7 @@ def register_public_client(
     birth_date = date.fromisoformat(birth_value) if birth_value else None
     cpf_input = str(answers.get("cpf") or "").strip()
     cpf_digits = "".join(character for character in cpf_input if character.isdigit())
-    if cpf_input and len(cpf_digits) != 11:
-        raise HTTPException(status_code=422, detail="Informe um CPF com 11 dígitos.")
-    cpf = cpf_digits or None
+    cpf = cpf_input or None
 
     identity_key = hash_token(full_name.casefold() + ":" + phone_digits)
     if db.bind is not None and db.bind.dialect.name == "postgresql":
@@ -315,7 +319,7 @@ def register_public_client(
         duplicate_cpf = db.scalar(
             select(Client.id).where(
                 Client.clinic_id == clinic.id,
-                normalized_existing_cpf == cpf,
+                normalized_existing_cpf == cpf_digits,
             )
         )
         if duplicate_cpf is not None:
@@ -330,11 +334,7 @@ def register_public_client(
             func.lower(Client.full_name) == full_name.casefold(),
         )
     ).all()
-    if any(
-        "".join(character for character in existing_phone or "" if character.isdigit())
-        == phone_digits
-        for _existing_name, existing_phone in same_name
-    ):
+    if any(_national_phone_digits(existing_phone) == phone_digits for _existing_name, existing_phone in same_name):
         raise HTTPException(
             status_code=409,
             detail="Não foi possível concluir com esses dados. Procure a recepção da clínica.",

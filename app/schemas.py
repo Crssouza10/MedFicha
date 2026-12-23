@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.normalization import normalize_cpf, normalize_email, normalize_phone_br, normalize_postal_code
+
 
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
@@ -17,6 +19,27 @@ class LoginRequest(BaseModel):
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
             raise ValueError("Enter a valid email address.")
         return normalized
+
+
+class PasswordResetRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email_value(cls, value: str) -> str:
+        normalized = normalize_email(value)
+        if normalized is None:
+            raise ValueError("Informe um e-mail válido.")
+        return normalized
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=256)
+    new_password: str = Field(min_length=12, max_length=1024)
+
+
+class PasswordResetResponse(BaseModel):
+    message: str
 
 
 class UserResponse(BaseModel):
@@ -63,6 +86,7 @@ class IntakeView(BaseModel):
     questionnaire_version: int
     title: str
     questionnaire_schema: dict[str, Any] = Field(alias="schema")
+    clinic_date: date
     status: str
     answers: dict[str, Any] = Field(default_factory=dict)
 
@@ -114,9 +138,22 @@ class ClientPayload(BaseModel):
     @field_validator("email")
     @classmethod
     def validate_client_email(cls, value: str | None) -> str | None:
-        if value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
-            raise ValueError("Informe um e-mail válido.")
-        return value
+        return normalize_email(value)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_client_phone(cls, value: str | None) -> str | None:
+        return normalize_phone_br(value)
+
+    @field_validator("cpf")
+    @classmethod
+    def validate_client_cpf(cls, value: str | None) -> str | None:
+        return normalize_cpf(value)
+
+    @field_validator("postal_code")
+    @classmethod
+    def validate_client_postal_code(cls, value: str | None) -> str | None:
+        return normalize_postal_code(value)
 
 
 class ClientResponse(BaseModel):
@@ -231,6 +268,7 @@ class PublicQuestionnaireResponse(BaseModel):
     questionnaire_version: int
     title: str
     questionnaire_schema: dict[str, Any] = Field(alias="schema")
+    clinic_date: date
 
 
 class PublicAvailabilityResponse(BaseModel):

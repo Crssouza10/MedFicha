@@ -1,6 +1,17 @@
+from datetime import date, datetime, timezone
+
 import pytest
 
-from app.questionnaire import QUESTIONNAIRE_V1, question_types, validate_answers
+from app.normalization import normalize_cpf, normalize_phone_br, normalize_postal_code
+from app.questionnaire import (
+    PERSONAL_REQUIRED_IDS,
+    QUESTIONNAIRE_V1,
+    QUESTIONNAIRE_V2,
+    clinic_today,
+    normalize_personal_answers,
+    question_types,
+    validate_answers,
+)
 
 
 def test_questionnaire_v1_contains_transcribed_sections():
@@ -19,6 +30,70 @@ def test_questionnaire_v1_contains_transcribed_sections():
     assert "ritmo_musica" in ids
     assert "instagram" in ids
     assert QUESTIONNAIRE_V1["footer_note"] == "Nos siga nas redes sociais para dicas e novidades!"
+
+
+def test_questionnaire_v2_marks_only_personal_fields_required():
+    questions = {
+        question["id"]: question
+        for section in QUESTIONNAIRE_V2["sections"]
+        for question in section["questions"]
+    }
+    assert QUESTIONNAIRE_V2["version"] == 2
+    assert all(questions[field]["required"] for field in PERSONAL_REQUIRED_IDS)
+    assert questions["hiv"]["required"] is False
+    assert questions["observacoes"]["required"] is False
+
+
+def test_personal_answers_are_normalized_and_date_is_clinic_controlled():
+    normalized = normalize_personal_answers(
+        {
+            "data_ficha": "1900-01-01",
+            "nome": "  Cliente Sintético  ",
+            "endereco": " Rua Sintética, 100 ",
+            "telefone": "(11) 98888-1201",
+            "email": " Cliente.Sintetico@EXAMPLE.TEST ",
+            "cpf": "12345678909",
+            "cep": "01000000",
+            "cidade": " São Paulo ",
+            "data_nascimento": "1990-01-01",
+        },
+        clinic_date=clinic_today("America/Sao_Paulo"),
+        require_all=True,
+    )
+    assert normalized["data_ficha"] == clinic_today("America/Sao_Paulo").isoformat()
+    assert normalized["telefone"] == "+55(11)98888-1201"
+    assert normalized["email"] == "cliente.sintetico@example.test"
+    assert normalized["cpf"] == "123.456.789-09"
+    assert normalized["cep"] == "01000-000"
+    assert normalized["nome"] == "Cliente Sintético"
+    validate_answers(QUESTIONNAIRE_V2, normalized, require_personal=True)
+
+
+def test_clinic_date_uses_the_clinic_timezone_at_day_boundary(monkeypatch):
+    class FrozenDateTime:
+        @classmethod
+        def now(cls, zone):
+            return datetime(2026, 12, 23, 1, 30, tzinfo=timezone.utc).astimezone(zone)
+
+    monkeypatch.setattr("app.questionnaire.datetime", FrozenDateTime)
+    assert clinic_today("America/Sao_Paulo") == date(2026, 12, 22)
+
+
+def test_personal_answer_validation_rejects_missing_and_invalid_fields():
+    with pytest.raises(ValueError, match="obrigatório"):
+        validate_answers(QUESTIONNAIRE_V1, {"nome": "Cliente Sintético"}, require_personal=True)
+    with pytest.raises(ValueError):
+        normalize_phone_br("(11) 9999-1201")
+    with pytest.raises(ValueError):
+        normalize_phone_br("(11) 9ABC-1201")
+    with pytest.raises(ValueError):
+        normalize_cpf("123.456.789-00")
+    with pytest.raises(ValueError):
+        normalize_cpf("abc123.456.789-09")
+    with pytest.raises(ValueError):
+        normalize_postal_code("12345-67")
+    with pytest.raises(ValueError):
+        normalize_postal_code("abc01.000-000")
 
 
 def test_answer_validation_checks_question_type_and_unknown_fields():

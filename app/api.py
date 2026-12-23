@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -12,13 +12,18 @@ from app.dependencies import Identity, get_identity, require_clinic_role
 from app.models import (
     Anamnesis,
     AuditEvent,
+    AuthSession,
     Client,
+    Clinic,
     ClinicMembership,
+    PasswordResetToken,
     PublicIntakeToken,
     QuestionnaireVersion,
+    User,
     utc_now,
 )
-from app.questionnaire import validate_answers
+from app.public_rate_limit import public_rate_limiter
+from app.questionnaire import clinic_today, normalize_personal_answers, validate_answers
 from app.schemas import (
     AnswersRequest,
     IntakeConfirmation,
@@ -26,11 +31,102 @@ from app.schemas import (
     IntakeLinkResponse,
     IntakeLinkRevoked,
     IntakeView,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    PasswordResetResponse,
 )
-from app.security import hash_token
+from app.security import hash_password, hash_token
 
 router = APIRouter(prefix="/api/v1", tags=["clinic data"])
 STAFF_ROLES = ("owner", "admin", "attendant")
+PASSWORD_RESET_TTL = timedelta(minutes=20)
+PASSWORD_RESET_MESSAGE = (
+    "Se o e-mail estiver vinculado a uma conta ativa, as instruções serão enviadas. "
+    "O envio permanece simulado em Desenvolvimento."
+)
+
+
+def send_password_reset_email(email: str, token: str) -> None:
+    """Development delivery seam; tests inject a simulated mailbox, no provider is active."""
+    del email, token
+
+
+@router.post("/auth/password-reset/request", response_model=PasswordResetResponse)
+def request_password_reset(
+    payload: PasswordResetRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    public_rate_limiter.check_request(
+        request, "password-reset-request", limit=10, window_seconds=900
+    )
+    public_rate_limiter.check_key(
+        "password-reset-email", hash_token(payload.email), limit=3, window_seconds=3600
+    )
+    user = db.scalar(select(User).where(User.email == payload.email, User.is_active.is_(True)))
+    if user is not None:
+        now = utc_now()
+        previous = db.scalars(
+            select(PasswordResetToken)
+            .where(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None),
+                PasswordResetToken.revoked_at.is_(None),
+            )
+            .with_for_update()
+        )
+        for item in previous:
+            item.revoked_at = now
+        raw_token = secrets.token_urlsafe(32)
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=hash_token(raw_token),
+                expires_at=now + PASSWORD_RESET_TTL,
+            )
+        )
+        db.commit()
+        send_password_reset_email(user.email, raw_token)
+    return PasswordResetResponse(message=PASSWORD_RESET_MESSAGE)
+
+
+@router.post("/auth/password-reset/confirm", response_model=PasswordResetResponse)
+def confirm_password_reset(
+    payload: PasswordResetConfirmRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    public_rate_limiter.check_request(
+        request, "password-reset-confirm", limit=10, window_seconds=900
+    )
+    access = db.scalar(
+        select(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == hash_token(payload.token))
+        .with_for_update()
+    )
+    now = utc_now()
+    expires_at = access.expires_at if access is not None else None
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if (
+        access is None
+        or access.used_at is not None
+        or access.revoked_at is not None
+        or expires_at <= now
+    ):
+        raise HTTPException(status_code=400, detail="Link inválido ou expirado.")
+    user = db.get(User, access.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=400, detail="Link inválido ou expirado.")
+    user.password_hash = hash_password(payload.new_password)
+    access.used_at = now
+    db.execute(
+        update(AuthSession)
+        .where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    db.commit()
+    return PasswordResetResponse(message="Senha atualizada. Entre novamente no sistema.")
 
 
 @router.post(
@@ -195,11 +291,18 @@ public_router = APIRouter(prefix="/api/v1/public/intake", tags=["public intake"]
 
 
 @public_router.get("", response_model=IntakeView)
-def read_intake(context: IntakeContext = Depends(get_intake_context)) -> IntakeView:
+def read_intake(
+    context: IntakeContext = Depends(get_intake_context),
+    db: Session = Depends(get_db),
+) -> IntakeView:
+    clinic_record = db.get(Clinic, context.access.clinic_id)
+    if clinic_record is None:
+        raise HTTPException(status_code=404, detail="Fluxo público indisponível.")
     return IntakeView(
         questionnaire_version=context.questionnaire.version,
         title=context.questionnaire.title,
         questionnaire_schema=context.questionnaire.schema_json,
+        clinic_date=clinic_today(clinic_record.timezone_name),
         status=context.anamnesis.status,
         answers=context.anamnesis.answers_json,
     )
@@ -212,10 +315,24 @@ def save_answers(
     db: Session = Depends(get_db),
 ) -> None:
     try:
-        validate_answers(context.questionnaire.schema_json, payload.answers)
+        clinic = db.get(Clinic, context.access.clinic_id)
+        if clinic is None:
+            raise ValueError("Fluxo público indisponível.")
+        normalized = normalize_personal_answers(
+            payload.answers, clinic_date=clinic_today(clinic.timezone_name), require_all=True
+        )
+        previous_date = (context.anamnesis.answers_json or {}).get("data_ficha")
+        if isinstance(previous_date, str):
+            try:
+                normalized["data_ficha"] = date.fromisoformat(previous_date).isoformat()
+            except ValueError:
+                pass
+        validate_answers(context.questionnaire.schema_json, normalized, require_personal=True)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
-    context.anamnesis.answers_json = payload.answers
+    prior_answers = dict(context.anamnesis.answers_json or {})
+    prior_answers.update(normalized)
+    context.anamnesis.answers_json = prior_answers
     context.anamnesis.status = "in_progress"
     db.add(
         AuditEvent(
@@ -223,7 +340,7 @@ def save_answers(
             action="intake.answers_saved",
             object_type="anamnesis",
             object_id=str(context.anamnesis.id),
-            details={"field_count": len(payload.answers)},
+            details={"field_count": len(normalized)},
         )
     )
     db.commit()
@@ -250,7 +367,25 @@ def confirm_intake(
     if client is None:
         raise HTTPException(status_code=404, detail="Cliente associado à ficha não encontrado.")
 
-    answers = context.anamnesis.answers_json
+    clinic = db.get(Clinic, context.access.clinic_id)
+    if clinic is None:
+        raise HTTPException(status_code=404, detail="Fluxo público indisponível.")
+    try:
+        answers = normalize_personal_answers(
+            context.anamnesis.answers_json,
+            clinic_date=clinic_today(clinic.timezone_name),
+            require_all=True,
+        )
+        saved_date = (context.anamnesis.answers_json or {}).get("data_ficha")
+        if isinstance(saved_date, str):
+            try:
+                answers["data_ficha"] = date.fromisoformat(saved_date).isoformat()
+            except ValueError:
+                pass
+        validate_answers(context.questionnaire.schema_json, answers, require_personal=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    context.anamnesis.answers_json = answers
     profile_fields = (
         ("phone", "telefone"),
         ("email", "email"),
@@ -290,7 +425,7 @@ def confirm_intake(
             )
         )
         if duplicate is None:
-            client.cpf = cpf_digits
+            client.cpf = str(answers.get("cpf") or "")
             filled_fields.append("cpf")
 
     now = utc_now()

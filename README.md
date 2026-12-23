@@ -4,7 +4,7 @@ Aplicação de ficha cadastral e anamnese, agenda e gestão de clínica. Projeto
 
 ## Estado em Desenvolvimento
 
-A branch `development` contém os fluxos integrados da OS-MED-HEF-004 e está implantada no ambiente Railway Desenvolvimento. A interface usa o projeto Vercel existente em Preview protegido. Usar somente dados sintéticos. Produção não faz parte deste ambiente.
+A branch `development` contém os fluxos das OS-MED-HEF-004 e OS-MED-HEF-005-R1 e está implantada no ambiente Railway Desenvolvimento. A interface usa o projeto Vercel existente em Preview protegido. Usar somente dados sintéticos. Produção não faz parte deste ambiente.
 
 A interface preserva o Módulo Avaliação e o módulo autenticado do atendente. A ficha integral de anamnese de duas páginas é o cadastro do cliente. O cliente escolhe a clínica destinatária, preenche e revisa as respostas sem login da aplicação. A API salva cliente e anamnese em uma transação e emite token temporário para continuar ao agendamento. A equipe continua sujeita à autenticação e à autorização por clínica e papel.
 
@@ -17,10 +17,10 @@ A interface preserva o Módulo Avaliação e o módulo autenticado do atendente.
 - Sessões opacas revogáveis, armazenadas apenas como hash
 - Tokens públicos de ficha e agendamento armazenados apenas como hash
 - Vínculos de usuários, papéis e referências de dados escopados por clínica
-- Questionário versionado em `app/questionnaire.py` e `docs/questionnaire-v1.md`
+- Questionários versionados em `app/questionnaire.py`, `docs/questionnaire-v1.md` e `docs/questionnaire-v2.md`
 - Constraints PostgreSQL para evitar sobreposição de agendamentos ativos
 
-A migration `20261223_0004` acrescenta e-mail, endereço, CEP e cidade ao perfil de clientes. Ela é incremental e reutiliza as tabelas existentes. O deployment em Desenvolvimento aplica a cadeia de migrations por Alembic. O CI valida upgrade, downgrade e novo upgrade em PostgreSQL descartável.
+A migration `20261223_0004` acrescenta e-mail, endereço, CEP e cidade ao perfil de clientes. A migration proposta `20261223_0005` acrescenta tokens temporários de recuperação de senha. Ambas reutilizam as tabelas e o PostgreSQL existentes. O CI valida upgrade, downgrade e novo upgrade em PostgreSQL descartável.
 
 ## Rotas públicas de anamnese e agendamento
 
@@ -32,6 +32,8 @@ A migration `20261223_0004` acrescenta e-mail, endereço, CEP e cidade ao perfil
 - `POST /api/v1/public/clinics/{clinic_id}/appointments` confirma um agendamento vinculado ao token
 
 Os fluxos públicos não expõem busca ou leitura de cadastros existentes. Os demais contratos constam em [docs/api-contracts.md](docs/api-contracts.md).
+
+`POST /api/v1/auth/password-reset/request` responde sem revelar se a conta existe. O envio é simulado em Desenvolvimento. `POST /api/v1/auth/password-reset/confirm` consome um token temporário de uso único e revoga sessões anteriores.
 
 ## Desenvolvimento local
 
@@ -49,11 +51,13 @@ Não use a base Railway compartilhada em testes locais. Para criar uma clínica 
 
 - `GET /health` confirma que o processo responde.
 - `GET /ready` verifica a conexão com o banco.
-- O próximo CI validará a alteração da ficha, os contratos da API, os controles de clínica, as migrations e a regressão de agendamento público.
+- O CI valida o contrato da ficha, os controles de clínica, as migrations e a regressão de agendamento público.
 
 ## Segurança e privacidade
 
 O controle de abuso dos fluxos públicos combina limites em memória por processo, honeypot e token de uso único. O limite não é distribuído entre réplicas e CORS não é autenticação. Antes de uso público em produção, adicionar controle distribuído ou de borda e concluir os requisitos de privacidade, retenção, aviso ao titular, auditoria de leituras e proteção de autenticação. Não usar dados reais neste ambiente.
+
+O formulário de anamnese versão 2 requer nome, endereço, telefone, e-mail, CPF, CEP, cidade e nascimento. A data da ficha é calculada pelo servidor no fuso da clínica. As perguntas clínicas permanecem opcionais. A normalização e a correspondência completa com as colunas relacionais estão em `docs/questionnaire-v2.md` e `docs/anamnese-field-map.md`.
 
 Voz, WhatsApp e provedores externos não foram ativados. O envio de links por WhatsApp exige ordem e revisão próprias.
 

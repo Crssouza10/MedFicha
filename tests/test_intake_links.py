@@ -60,6 +60,7 @@ def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_se
                 "nome": "Cliente Sintético",
                 "telefone": "+55 11 98888-1401",
                 "email": "cliente.sintetico@example.test",
+                "cpf": "123.456.789-09",
                 "endereco": "Rua Sintética, 50",
                 "cep": "01000-000",
                 "cidade": "São Paulo",
@@ -72,17 +73,37 @@ def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_se
     resumed = api_client.get("/api/v1/public/intake", headers=intake_headers)
     assert resumed.status_code == 200
     assert resumed.json()["answers"]["hiv"] is False
+    cleared = api_client.put(
+        "/api/v1/public/intake/answers",
+        headers=intake_headers,
+        json={
+            "answers": {
+                "nome": "Cliente Sintético",
+                "telefone": "+55(11)98888-1401",
+                "email": "cliente.sintetico@example.test",
+                "cpf": "123.456.789-09",
+                "endereco": "Rua Sintética, 50",
+                "cep": "01000-000",
+                "cidade": "São Paulo",
+                "data_nascimento": "1990-01-01",
+                "hiv": None,
+            }
+        },
+    )
+    assert cleared.status_code == 204
 
     confirmed = api_client.post("/api/v1/public/intake/confirm", headers=intake_headers)
     assert confirmed.status_code == 200
     assert confirmed.json()["status"] == "confirmed"
     assert db_session.query(Anamnesis).one().confirmed_at is not None
-    assert client.phone == "+55 11 98888-1401"
+    assert client.phone == "+55(11)98888-1401"
     assert client.email == "cliente.sintetico@example.test"
     assert client.address == "Rua Sintética, 50"
     assert client.postal_code == "01000-000"
     assert client.city == "São Paulo"
     assert client.birth_date.isoformat() == "1990-01-01"
+    assert client.cpf == "123.456.789-09"
+    assert db_session.query(Anamnesis).one().answers_json["hiv"] is None
     assert api_client.get("/api/v1/public/intake", headers=intake_headers).status_code == 404
     assert api_client.post("/api/v1/public/intake/confirm", headers=intake_headers).status_code == 404
     assert (
@@ -168,8 +189,12 @@ def test_confirmed_intake_fills_only_empty_client_profile_fields(api_client, db_
     answers = {
         "nome": "Outro nome respondido",
         "telefone": "+55 11 98888-1502",
+        "cpf": "123.456.789-09",
         "endereco": "Endereço informado no link",
         "email": "novo.email@example.test",
+        "cep": "01000000",
+        "cidade": "Cidade Sintética",
+        "data_nascimento": "1991-01-01",
     }
     assert (
         api_client.put(

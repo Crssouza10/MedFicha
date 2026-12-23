@@ -290,6 +290,18 @@
   .reveal.visivel{opacity:1;transform:none}
   @media(max-width:768px){.nav-links a:not(.btn){display:none}.hero{padding:46px 0 76px}.modal-body{padding:18px}}
   .client-actions-grid{display:grid;grid-template-columns:1fr;gap:9px;margin:0 0 22px}
+  .senha-campo{position:relative;display:flex;align-items:center}
+  .senha-campo input{width:100%;padding-right:52px}
+  .senha-olho{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:#edf4ff;color:#174e9e;border-radius:8px;padding:8px 10px;cursor:pointer;font-weight:700}
+  .review-answer-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid #dbe5f2;padding:10px 0}
+  .review-answer-row>div{display:grid;gap:4px;min-width:0}
+  .review-answer-row strong{color:#173d78}
+  .review-answer-row span{overflow-wrap:anywhere}
+  .review-correct{border:1px solid #b8cce8;border-radius:8px;background:#f3f7ff;color:#174e9e;padding:7px 10px;white-space:nowrap;cursor:pointer}
+  .review-correct:disabled{color:#65758d;background:#f3f5f8;cursor:default}
+  .anamnese-review h4{margin:16px 0 4px;color:#173d78}
+  #cliCepStatus{min-height:1.2em;margin:4px 0 0;color:#596b84;font-size:.84rem}
+  @media(min-width:769px){.client-actions-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
   .client-action{width:100%;border:0;border-radius:14px;padding:15px 18px;color:#fff;font-size:1rem;font-weight:700;cursor:pointer}
   .client-action.blue{background:#1d63d4}.client-action.green{background:#159447}.client-action.orange{background:#e99413}.client-action.purple{background:#7850c7}
   .client-search{margin:16px 0 12px;padding:14px;background:#f1f5f9;border-radius:12px}
@@ -518,13 +530,38 @@
       <div class="login-box">
         <div class="avatar">🧑‍💼</div>
         <div class="login-campo"><label>✉️ E-mail</label><input type="email" id="loginUser" autocomplete="username" placeholder="seu@email.com"></div>
-        <div class="login-campo"><label>🔑 Senha</label><input type="password" id="loginPass" placeholder="Digite sua senha"></div>
+        <div class="login-campo"><label>🔑 Senha</label><div class="senha-campo"><input type="password" id="loginPass" placeholder="Digite sua senha" autocomplete="current-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('loginPass',this)">👁</button></div></div>
         <button class="btn btn-primary" style="width:100%;padding:15px" onclick="fazerLogin()">Entrar no Sistema</button>
+        <button type="button" class="btn-cancelar" style="width:100%;margin-top:10px" onclick="abrirRecuperacaoSenha()">Esqueci minha senha</button>
         <div class="login-hint" id="loginError" role="status">
           A sessão fica somente na memória desta página e expira conforme a configuração da API.
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-password-reset-request">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><div><h2>🔐 Recuperar acesso</h2><p>Informe o e-mail da conta</p></div><button class="fechar" onclick="fecharModal('password-reset-request')">✕</button></div>
+    <div class="modal-body"><form onsubmit="solicitarRedefinicaoSenha(event)">
+      <div class="form-campo"><label for="resetEmail">E-mail da conta</label><input type="email" id="resetEmail" required maxlength="320" autocomplete="email"></div>
+      <p id="resetRequestMessage" class="hint" role="status"></p>
+      <p class="hint">O envio de e-mail está simulado em Desenvolvimento. Nenhum provedor externo está ativo.</p>
+      <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Solicitar link</button><button type="button" class="btn-cancelar" onclick="fecharModal('password-reset-request')">Fechar</button></div>
+    </form></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-password-reset-confirm">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><div><h2>🔑 Definir nova senha</h2><p>Link temporário de uso único</p></div><button class="fechar" onclick="fecharModal('password-reset-confirm')">✕</button></div>
+    <div class="modal-body"><form onsubmit="confirmarRedefinicaoSenha(event)">
+      <div class="form-campo"><label for="resetNewPassword">Nova senha</label><div class="senha-campo"><input type="password" id="resetNewPassword" required minlength="12" maxlength="1024" autocomplete="new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('resetNewPassword',this)">👁</button></div></div>
+      <div class="form-campo"><label for="resetConfirmPassword">Confirme a nova senha</label><div class="senha-campo"><input type="password" id="resetConfirmPassword" required minlength="12" maxlength="1024" autocomplete="new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('resetConfirmPassword',this)">👁</button></div></div>
+      <p id="resetConfirmMessage" class="hint" role="status"></p>
+      <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Atualizar senha</button></div>
+    </form></div>
   </div>
 </div>
 
@@ -538,7 +575,7 @@
     <div class="modal-body">
       <form id="publicClientRegistrationForm" style="display:none" onsubmit="salvarCadastroPublico(event)">
         <div id="publicClientEntryFields">
-          <p class="hint">A ficha preenchida será associada somente à clínica selecionada. Nome e telefone são necessários para criar o cadastro do cliente e permitir o agendamento.</p>
+          <p class="hint">Os dados pessoais marcados com asterisco são obrigatórios. A data da ficha é preenchida automaticamente no fuso da clínica.</p>
           <div class="form-campo" id="publicClinicChoiceWrap">
             <label for="publicClinicChoice">Clínica destinatária</label>
             <select id="publicClinicChoice" required></select>
@@ -562,7 +599,7 @@
         </div>
         <div id="publicClientReview" style="display:none">
           <h3 style="color:var(--azul-escuro);margin-bottom:12px">Revise a ficha completa antes de confirmar</h3>
-          <pre id="publicClientReviewSummary" class="anamnese-review"></pre>
+          <div id="publicClientReviewSummary" class="anamnese-review"></div>
           <div class="form-acoes">
             <button type="button" class="btn-cancelar" onclick="editarCadastroPublico()">Editar respostas</button>
             <button type="submit" class="btn-salvar-prof">✅ Confirmar e salvar ficha</button>
@@ -580,7 +617,7 @@
         <div id="questionnaireFields"></div>
         <div id="intakeReviewPanel" style="display:none">
           <h3 style="color:var(--azul-escuro);margin-bottom:12px">Revise as respostas antes de confirmar</h3>
-          <pre id="intakeReviewSummary" class="anamnese-review"></pre>
+          <div id="intakeReviewSummary" class="anamnese-review"></div>
           <div class="form-acoes">
             <button type="button" class="btn-cancelar" onclick="editarRespostasAnamnese()">Editar respostas</button>
             <button type="button" class="btn-salvar-prof" onclick="confirmarAnamnesePublica()">✅ Confirmar ficha</button>
@@ -607,12 +644,10 @@
       <div class="client-actions-grid" aria-label="Ações do cadastro do cliente">
         <button class="client-action blue" onclick="abrirEnvioFicha()">➤ Enviar Ficha Anamnese</button>
         <button class="client-action green" onclick="cadastrarClienteManual()">♙ Cadastrar Cliente</button>
-        <button class="client-action orange" onclick="alterarClientePesquisado()">✎ Alterar Cliente</button>
         <button class="client-action purple" onclick="procurarCliente()">⌕ Procurar Cliente</button>
       </div>
       <div class="crud-toolbar">
         <h3 style="color:var(--azul-escuro)">Clientes <span class="contador" style="background:var(--azul)" id="contadorCli">0</span></h3>
-        <button class="btn-novo azul" onclick="novoCliente()">➕ Novo Cliente</button>
       </div>
       <div class="form-prof azul" id="formCli">
         <h4 id="formCliTitulo">➕ Cadastrar Novo Cliente</h4>
@@ -622,7 +657,7 @@
           <div class="form-campo"><label>📱 Telefone</label><input type="tel" id="cliTel" placeholder="(00) 00000-0000" maxlength="32"></div>
           <div class="form-campo"><label>✉️ E-mail</label><input type="email" id="cliEmail" maxlength="320" autocomplete="email"></div>
           <div class="form-campo" style="grid-column:1/-1"><label>🏠 Endereço</label><input type="text" id="cliEndereco" maxlength="240" autocomplete="street-address"></div>
-          <div class="form-campo"><label>📮 CEP</label><input type="text" id="cliCep" maxlength="16" autocomplete="postal-code"></div>
+          <div class="form-campo"><label>📮 CEP</label><input type="text" id="cliCep" maxlength="9" placeholder="99999-999" autocomplete="postal-code"><p id="cliCepStatus" aria-live="polite"></p></div>
           <div class="form-campo"><label>🏙️ Cidade</label><input type="text" id="cliCidade" maxlength="120" autocomplete="address-level2"></div>
           <div class="form-campo"><label>🎂 Data de Nascimento</label><input type="date" id="cliNasc"></div>
           <div class="form-campo"><label>🔢 CPF</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="14"></div>
@@ -636,7 +671,7 @@
         <label for="clienteBusca">Procurar por nome, CPF ou telefone</label>
         <div><input type="search" id="clienteBusca" maxlength="160" autocomplete="off" placeholder="Digite para localizar cliente" onkeydown="if(event.key==='Enter'){event.preventDefault();procurarClientes();}">
           <button type="button" class="btn-novo azul" onclick="procurarClientes()">Procurar</button>
-          <button type="button" class="btn-cancelar" onclick="document.getElementById('clienteBusca').value='';procurarClientes()">Limpar</button></div>
+          <button type="button" class="btn-cancelar" onclick="limparPesquisaCliente()">Limpar</button></div>
       </div>
       <div class="tabela-wrap" style="margin-top:0">
         <table><thead><tr><th>Nome</th><th>Telefone</th><th>Nascimento</th><th>CPF</th><th>Gênero</th><th>Ações</th></tr></thead>

@@ -9,6 +9,8 @@
 | `POST /api/v1/auth/login` | Inicia sessão por e-mail e senha | Público |
 | `GET /api/v1/auth/memberships` | Lista clínicas ativas e papéis da sessão | Sessão válida |
 | `POST /api/v1/auth/logout` | Revoga a sessão atual | Sessão válida |
+| `POST /api/v1/auth/password-reset/request` | Solicita recuperação com resposta genérica, limite de tentativas e envio simulado em Desenvolvimento | Público |
+| `POST /api/v1/auth/password-reset/confirm` | Consome token individual temporário, atualiza senha e revoga sessões | Token válido, de uso único |
 
 O token bearer é mantido somente na memória do navegador. A clínica selecionada nunca é considerada prova de autorização. Todas as rotas de dados validam membership no servidor.
 
@@ -27,6 +29,8 @@ O token bearer é mantido somente na memória do navegador. A clínica seleciona
 | `PUT /api/v1/clinics/{clinic_id}/professionals/{professional_id}/work-days` | Substitui expediente | owner, admin |
 
 Os dias usam segunda-feira `0` até domingo `6`. O horário e o intervalo são validados pela API. Clientes e profissionais são inativados para preservar referências de fichas e agendamentos.
+
+Na ficha, telefone, e-mail, CPF e CEP são normalizados pela API. A pesquisa de clientes limita o retorno à clínica autorizada e filtra por nome, CPF ou telefone. A UI apresenta somente a lista retornada pela consulta.
 
 ## Agendamentos
 
@@ -74,7 +78,9 @@ O formulário e as rotas públicas destinam-se somente a dados sintéticos duran
 | `GET /api/v1/public/clinics/{clinic_id}/availability` | Lista horários livres calculados no servidor | `Authorization: Booking <token>` |
 | `POST /api/v1/public/clinics/{clinic_id}/appointments` | Confirma um agendamento para o cliente vinculado ao token | `Authorization: Booking <token>`, token consumido uma vez |
 
-O corpo de cadastro público contém `answers` com os IDs da versão retornada e um campo honeypot `website`. A clínica é identificada por ID e precisa ter `public_booking_enabled=true`. O servidor valida os campos contra a versão publicada e grava o perfil do cliente, as respostas integrais, a confirmação e o token de agendamento em uma transação. Nome e telefone são necessários para o perfil e o fluxo de agenda. Os demais campos da ficha permanecem opcionais. CPF duplicado ou combinação repetida de nome e telefone recebe conflito genérico, sem revelar cadastros existentes.
+O corpo de cadastro público contém `answers` com os IDs da versão retornada e um campo honeypot `website`. A clínica é identificada por ID e precisa ter `public_booking_enabled=true`. O servidor valida os campos contra a versão publicada e grava o perfil do cliente, as respostas integrais, a confirmação e o token de agendamento em uma transação. A versão 2 requer todos os dados pessoais da ficha, mas mantém perguntas clínicas opcionais. CPF duplicado ou combinação repetida de nome e telefone recebe conflito genérico, sem revelar cadastros existentes.
+
+O formulário mostra a data da clínica como somente leitura. Um adaptador CEP opcional pode ser injetado em `window.MEDFICHA_CEP_LOOKUP`, recebendo apenas oito dígitos e retornando `{found, street, city}`. O endereço é preenchido somente se estiver vazio. Sem adaptador, a consulta externa permanece inativa e há orientação para preenchimento manual.
 
 Para links individuais do atendente, o token já vincula a anamnese ao cliente e à clínica. Na confirmação, dados pessoais preenchem apenas atributos cadastrais vazios. Uma resposta anônima não sobrescreve dados já existentes. A equipe owner, admin e attendant pode abrir fichas conforme a autorização registrada pela clínica e a leitura é auditada. Nenhuma busca pública de cliente existe.
 

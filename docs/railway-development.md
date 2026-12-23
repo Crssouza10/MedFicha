@@ -1,29 +1,22 @@
-# Railway — conexão do MEDFICHA em Desenvolvimento
+# Railway — MEDFICHA Desenvolvimento
 
-## Inventário lido nesta etapa
+## Recursos existentes verificados
 
-- Projeto MedFicha, ID 61cf2e11-b824-46b5-ab7c-f05817ae42b2
-- Ambiente Desenvolvimento, ID a72d0d04-941a-4318-9c78-53b1981b05c9
-- Serviço Postgres existente, ID a3544d20-a1c7-4a29-8ada-d0acdd1dc1fc
-- PostgreSQL 18, região Railway sfo, uma réplica, volume existente de 5000 MB
-- Deployment PostgreSQL SUCCESS e ambiente sem alterações staged
-- Nenhum serviço de API existe no ambiente observado
+- Project `61cf2e11-b824-46b5-ab7c-f05817ae42b2`, ambiente `a72d0d04-941a-4318-9c78-53b1981b05c9`.
+- Serviço API `medficha-api`, ID `0cc84599-5b58-4263-8ac9-994b99a73b03`, conectado ao repositório `Crssouza10/MedFicha`, branch `development`.
+- PostgreSQL 18 `Postgres`, ID `a3544d20-a1c7-4a29-8ada-d0acdd1dc1fc`.
+- Implantação anterior da API `500ee508-c31f-4eca-83d0-f6c570f21a16`, estado SUCCESS.
+- Os recursos estão live e não há alterações staged na consulta registrada nesta OS.
+- Banco e API estão na região Railway `sfo`; há um volume PostgreSQL existente de 5000 MB. Não foi criado banco ou serviço duplicado.
 
-O inventário foi consultado em modo de leitura pelo conector Railway. Nenhuma variável, valor de credencial ou dado do banco foi consultado.
+## Conexão e implantação
 
-## Conexão pretendida da API
+A API já possui a variável `DATABASE_URL` e usa o serviço Postgres do mesmo ambiente. Os nomes das variáveis foram verificados sem ler ou revelar valores. Não copiar credenciais para GitHub nem para documentação.
 
-Quando Atlas autorizar criar/configurar o serviço da API, usar uma referência de variável Railway para a URL privada do serviço existente, por exemplo DATABASE_URL=${{Postgres.DATABASE_URL}}. Confirmar o identificador exato da variável no serviço antes de usar. Não criar um segundo Postgres, não abrir TCP Proxy e não copiar credenciais para GitHub.
+O serviço está conectado à branch `development`. O merge autorizado de um PR direcionado somente a `development` pode iniciar o deployment pela integração Git. Conferir o estado do PostgreSQL, o healthcheck e o resultado da migration antes de considerar o ambiente pronto. A migration `20261223_0005` ainda precisa de validação em CI e da implantação do candidato, sempre nesse ambiente.
 
-A API deve escutar em 0.0.0.0 na variável PORT. Configurar /health como healthcheck do processo e manter /ready como verificação de dependência. Os comandos de migration permanecem apenas no CI ou em um banco descartável enquanto a proposta aguarda aprovação. Não executar alembic upgrade em Railway nesta OS.
+## Fronteira de segurança
 
-A região sfo é fora do Brasil. Antes de dados pessoais reais, avaliar localização, fornecedores, contratos, finalidade e mecanismo legal de transferência internacional. Dados sintéticos continuam obrigatórios neste ambiente.
+`/health` verifica o processo e `/ready` verifica acesso ao banco. A URL privada Railway não comprova, por si, TLS validado na conexão. Antes de dados pessoais reais, verificar modo TLS e certificado, criptografia em repouso, acesso de operadores e requisitos de privacidade.
 
-## Valores que não devem ser versionados
-
-DATABASE_URL real, senha do banco, senha de usuário, tokens, chaves de integração e qualquer resposta de ficha.
-
-
-## Verificações de segurança antes de dados reais
-
-A URL privada não demonstra que a conexão API–PostgreSQL usa TLS. Confirmar a configuração TLS e o modo de validação de certificado no serviço existente antes da conexão autorizada. Também confirmar criptografia em repouso do volume e dos backups, gestão de chaves e controles de acesso do provedor. Nenhuma dessas propriedades foi verificada nesta leitura e não se deve presumir que estejam habilitadas.
+A região `sfo` fica fora do Brasil. Revisar localização e transferência internacional, fornecedores, finalidade, retenção, avisos e base legal antes de qualquer uso com dados reais. Os testes desta OS usam somente registros sintéticos. Backups não foram configurados nem alterados.

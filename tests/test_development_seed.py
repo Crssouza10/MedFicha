@@ -32,10 +32,11 @@ def test_synthetic_development_seed_is_idempotent(db_session):
     questionnaire = db_session.scalar(
         select(QuestionnaireVersion).where(
             QuestionnaireVersion.clinic_id == clinic_id,
-            QuestionnaireVersion.version == 1,
+            QuestionnaireVersion.version == 2,
         )
     )
     assert questionnaire is not None and questionnaire.is_published is True
+    assert questionnaire.schema_json["version"] == 2
     assert db_session.scalar(
         select(func.count()).select_from(WorkDay).where(WorkDay.professional_id == professional_id)
     ) == 5
@@ -60,3 +61,27 @@ def test_synthetic_admin_password_is_refreshed_from_development_secret(db_sessio
     assert admin is not None
     assert verify_password(rotated["admin_password"], admin.password_hash)
     assert not verify_password(values["admin_password"], admin.password_hash)
+
+
+def test_seed_prepares_exclusive_synthetic_attendant_without_rotating_existing_password(db_session):
+    values = {
+        "clinic_name": "Clínica MEDFICHA Atendente Sintética",
+        "admin_email": "hefesto.owner@example.test",
+        "admin_name": "Owner Sintético",
+        "admin_password": "development-test-password-2026",
+        "attendant_email": "atendente.os006@medficha.test",
+        "attendant_name": "Atendente Sintético OS-006",
+        "attendant_password": "synthetic-attendant-password-2026",
+    }
+    clinic_id, _, _, _ = ensure_synthetic_records(db_session, **values)
+    rotated = {**values, "attendant_password": "ignored-after-creation-password-2026"}
+    ensure_synthetic_records(db_session, **rotated)
+    attendant = db_session.query(User).filter_by(email=values["attendant_email"]).one()
+    memberships = (
+        db_session.query(ClinicMembership).filter_by(user_id=attendant.id, is_active=True).all()
+    )
+    assert len(memberships) == 1
+    assert memberships[0].clinic_id == clinic_id
+    assert memberships[0].role == "attendant"
+    assert verify_password(values["attendant_password"], attendant.password_hash)
+    assert not verify_password(rotated["attendant_password"], attendant.password_hash)

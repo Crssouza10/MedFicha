@@ -32,3 +32,16 @@ Remove as quatro colunas. Qualquer conteúdo cadastral gravado nelas após o upg
 - Os testes exercitam a gravação transacional de cliente, anamnese e token público.
 - A execução em Railway fica restrita ao ambiente Desenvolvimento pela OS-MED-HEF-005-R1.
 - Não usar dados reais, não alterar production, não criar banco ou recurso duplicado, e não configurar backups neste ciclo.
+
+## Revisão proposta 20261223_0005
+
+**Arquivo** `alembic/versions/20261223_0005_password_reset_tokens.py`
+**Dependência** `20261223_0004`
+
+### Upgrade
+
+Cria `password_reset_tokens` com FK para `users`, hash único de 64 caracteres, criação, expiração, uso e revogação. Acrescenta índice `(user_id, expires_at)`. O token em claro nunca é persistido. A API aceita somente tokens não expirados, não consumidos e não revogados, com janela de 20 minutos.
+
+### Downgrade
+
+Remove o índice e a tabela. Tokens presentes seriam descartados, sem tocar em usuários, clientes ou anamneses. O CI executa downgrade e novo upgrade somente no PostgreSQL descartável.
