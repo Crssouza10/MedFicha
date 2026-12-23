@@ -126,6 +126,18 @@ def test_public_booking_token_is_clinic_scoped_single_use_and_conflict_safe(
     assert "09:00:00" in slots
     assert "12:00:00" not in slots
 
+    invalid_duration = api_client.post(
+        f"/api/v1/public/clinics/{clinic.id}/appointments",
+        headers=headers,
+        json={
+            "professional_id": str(professional.id),
+            "appointment_date": "2030-01-07",
+            "start_time": "09:00",
+            "duration_minutes": 30,
+        },
+    )
+    assert invalid_duration.status_code == 422
+
     booking = api_client.post(
         f"/api/v1/public/clinics/{clinic.id}/appointments",
         headers=headers,
