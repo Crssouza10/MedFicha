@@ -44,6 +44,10 @@ def ensure_synthetic_records(
         )
         db.add(admin)
         db.flush()
+    else:
+        admin.full_name = admin_name.strip()
+        admin.password_hash = hash_password(admin_password)
+        admin.is_active = True
 
     membership = db.scalar(
         select(ClinicMembership).where(

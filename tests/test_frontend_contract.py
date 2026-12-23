@@ -8,6 +8,9 @@ def test_frontend_uses_api_without_demo_records_or_browser_persistence():
     combined = html + script
 
     assert 'src="frontend.js"' in html
+    assert 'id="btnPainelClinica"' in html
+    assert "abrirModal('cadastro')" in html
+    assert 'btnPainelClinica' in script
     assert "/api/v1/auth/login" in script
     assert "/professionals" in script
     assert "/appointments" in script
