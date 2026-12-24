@@ -9,19 +9,19 @@
   let publicAppointment = {professionalId:null,startTime:null};
 
   const labels = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"];
-  const personalRequiredIds = new Set(["data_ficha","nome","endereco","telefone","email","cpf","cep","cidade","data_nascimento"]);
   const clientFieldInfo = [
-    {api:"full_name",id:"cliNome",label:"Nome completo"},
-    {api:"phone",id:"cliTel",label:"Telefone"},
-    {api:"email",id:"cliEmail",label:"E-mail"},
-    {api:"address",id:"cliEndereco",label:"Endereço"},
-    {api:"postal_code",id:"cliCep",label:"CEP"},
-    {api:"city",id:"cliCidade",label:"Cidade"},
-    {api:"birth_date",id:"cliNasc",label:"Data de nascimento"},
-    {api:"cpf",id:"cliCpf",label:"CPF"},
-    {api:"gender",id:"cliGenero",label:"Gênero"}
+    {api:"full_name",question:"nome",id:"cliNome",label:"Nome completo",required:true},
+    {api:"phone",question:"telefone",id:"cliTel",label:"Telefone",required:true},
+    {api:"email",question:"email",id:"cliEmail",label:"E-mail",required:true},
+    {api:"address",question:"endereco",id:"cliEndereco",label:"Endereço",required:true},
+    {api:"postal_code",question:"cep",id:"cliCep",label:"CEP",required:true},
+    {api:"city",question:"cidade",id:"cliCidade",label:"Cidade",required:true},
+    {api:"birth_date",question:"data_nascimento",id:"cliNasc",label:"Data de nascimento",required:true},
+    {api:"cpf",question:"cpf",id:"cliCpf",label:"CPF",required:true},
+    {api:"gender",id:"cliGenero",label:"Gênero",required:false}
   ];
   const clientApiFieldMap = Object.fromEntries(clientFieldInfo.map(field=>[field.api,field]));
+  const personalRequiredIds = new Set(["data_ficha",...clientFieldInfo.filter(field=>field.required&&field.question).map(field=>field.question)]);
   const clinicPath = () => clinic ? "/api/v1/clinics/" + clinic.clinic_id : "";
   const dateLabel = value => { const p=String(value||"").slice(0,10).split("-"); return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:"—"; };
   const esc = value => String(value == null ? "" : value).replace(/[&<>\"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -156,8 +156,7 @@
   }
   function validateClientForm(){
     const value=id=>document.getElementById(id).value.trim(),errors={};
-    const required=[["cliNome","Nome completo"],["cliTel","Telefone"],["cliEmail","E-mail"],["cliEndereco","Endereço"],["cliCep","CEP"],["cliCidade","Cidade"],["cliNasc","Data de nascimento"],["cliCpf","CPF"]];
-    required.forEach(([id,label])=>{if(!value(id))errors[id]=label+" é obrigatório.";});
+    clientFieldInfo.filter(field=>field.required).forEach(field=>{if(!value(field.id))errors[field.id]=field.label+" é obrigatório.";});
     if(value("cliTel")&&value("cliTel").replace(/\D/g,"").replace(/^55(?=\d{11}$)/,"").length!==11)errors.cliTel="Informe telefone celular com DDD e 11 dígitos.";
     if(value("cliEmail")&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value("cliEmail")))errors.cliEmail="Informe um e-mail válido.";
     if(value("cliCep")&&value("cliCep").replace(/\D/g,"").length!==8)errors.cliCep="Informe um CEP válido com 8 dígitos.";
@@ -419,4 +418,3 @@
   capturePasswordResetLink();
   captureLink();
 })();
-
