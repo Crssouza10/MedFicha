@@ -35,7 +35,7 @@ A migration `20261223_0004` acrescenta e-mail, endereço, CEP e cidade ao perfil
 
 Os fluxos públicos não expõem busca ou leitura de cadastros existentes. Os demais contratos constam em [docs/api-contracts.md](docs/api-contracts.md).
 
-`POST /api/v1/auth/password-reset/request` responde sem revelar se a conta existe. `POST /api/v1/auth/password-reset/confirm` consome um token temporário de uso único e revoga sessões anteriores. A entrega usa Gmail SMTP por OAuth2, com variáveis exclusivas do MEDFICHA. Em Desenvolvimento, remetente e destinatário são limitados à caixa de teste autorizada. Valores de exemplo não ativam o envio.
+`POST /api/v1/auth/password-reset/request` responde sem revelar se a conta existe. `POST /api/v1/auth/password-reset/confirm` consome um token temporário de uso único e revoga sessões anteriores. A entrega usa a Gmail API com OAuth2 e valida o escopo exato `https://www.googleapis.com/auth/gmail.send`. Em Desenvolvimento, as variáveis protegidas definem o remetente institucional e o único destinatário de teste; mensagens de contas sintéticas são encaminhadas somente para esse destinatário. Endereços não autorizados ou não sintéticos são bloqueados. O refresh token do projeto em modo Testando pode expirar em sete dias e precisa ser renovado pelo proprietário.
 
 Contas provisionais expiram após 24 horas, armazenam somente hash da senha e exigem troca antes de qualquer leitura operacional. O primeiro login comprova acesso ao endereço de e-mail. Uma conta existente não é associada a um novo cadastro de cliente sem confirmação adicional.
 

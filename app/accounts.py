@@ -19,8 +19,8 @@ def send_temporary_access_email(email: str, temporary_password: str, *, account_
     if not base_url:
         return False
     body = (
-        f"Uma conta {account_type} do MEDFICHA foi preparada para este endereço.\n\n"
-        f"Acesse {base_url} e entre com este e-mail e a senha provisória enviada.\n"
+        f"Uma conta {account_type} do MEDFICHA foi preparada.\n\n"
+        f"Acesse {base_url} e entre com o login {email} e a senha provisória enviada.\n"
         f"Senha provisória: {temporary_password}\n\n"
         "A senha expira em 24 horas e deve ser trocada no primeiro acesso. "
         "Se você não reconhece esta conta, ignore esta mensagem e contate a clínica."

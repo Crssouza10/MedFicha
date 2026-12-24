@@ -14,7 +14,7 @@ class Settings(BaseSettings):
         alias="CORS_ORIGINS",
     )
     session_ttl_minutes: int = Field(default=30, ge=5, le=1440, alias="SESSION_TTL_MINUTES")
-    smtp_username: str = Field(default="", alias="SMTP_USERNAME")
+    gmail_sender_email: str = Field(default="", alias="SMTP_USERNAME")
     gmail_client_id: str = Field(default="", alias="GMAIL_CLIENT_ID")
     gmail_client_secret: str = Field(default="", alias="GMAIL_CLIENT_SECRET")
     gmail_refresh_token: str = Field(default="", alias="GMAIL_REFRESH_TOKEN")
@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     @property
     def gmail_delivery_configured(self) -> bool:
         values = (
-            self.smtp_username,
+            self.gmail_sender_email,
             self.gmail_client_id,
             self.gmail_client_secret,
             self.gmail_refresh_token,

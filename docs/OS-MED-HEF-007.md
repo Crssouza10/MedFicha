@@ -39,9 +39,9 @@ Se o e-mail já corresponder a uma conta, o cadastro retorna conflito em vez de 
 
 Cada leitura e alteração usa autorização no backend e escopo por `clinic_id`. Cliente não recebe permissão de membership operacional. Seu portal resolve `ClientAccount` a partir da sessão autenticada e nunca aceita `client_id` no pedido. A consulta de colaboração e alterações são auditadas. Inativar ou alterar papel revoga sessões. O último Master ativo não pode ser removido ou rebaixado.
 
-## Gmail SMTP e limites do teste
+## Gmail API e limites do teste
 
-O adaptador usa Gmail SMTP com OAuth2 e exige `SMTP_USERNAME`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MEDFICHA_EMAIL_TEST_RECIPIENT` e `PUBLIC_APP_URL`. Em Development, remetente e destinatário precisam ser exatamente a caixa de teste autorizada pelo proprietário. Nenhum valor de exemplo habilita o envio. A entrega real aguarda credenciais OAuth válidas inseridas diretamente nas variáveis protegidas do Railway; segredos não constam no Git ou neste relatório.
+O adaptador usa `POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send` e exige `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `SMTP_USERNAME` (endereço remetente mantido por compatibilidade), `MEDFICHA_EMAIL_TEST_RECIPIENT` e `PUBLIC_APP_URL`. O token renovado é aceito somente quando o retorno declara exatamente `https://www.googleapis.com/auth/gmail.send`. Em Desenvolvimento, o remetente institucional e o único destinatário autorizado vêm das variáveis protegidas do Railway. Mensagens de contas sintéticas (`@example.test` e `@medficha.test`) são roteadas para esse destinatário; qualquer outro endereço externo é bloqueado. Segredos e endereços reais não constam no Git ou nos relatórios. Tokens OAuth em modo Testando podem expirar após sete dias.
 
 ## Pendências de confirmação de titularidade
 
