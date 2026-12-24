@@ -11,7 +11,7 @@ O candidato parte do commit `5ef8b867eeabd6181fae665dd35442221f33885a` da branch
 
 ## Alterações
 
-- P15 — Removido o cartão roxo Procurar Cliente. Permanecem Enviar Ficha Anamnese, Cadastrar Cliente e o botão azul Procurar ao lado do campo de pesquisa.
+- P15 — Removido o cartão roxo Procurar Cliente. Permanecem Enviar Ficha Anamnese, Cadastrar Cliente e o botão azul Procurar ao lado do campo de pesquisa. Os dois cartões restantes usam duas colunas em telas largas.
 - P16 — O frontend interpreta as respostas de validação estruturadas da API, apresenta os nomes e mensagens dos campos, destaca os controles com erro e conserva os dados digitados durante a correção.
 - P17 — Cadastro e edição administrativa exigem nome, telefone, e-mail, CPF, endereço, CEP, cidade e nascimento. A API valida e normaliza os valores antes de gravar. A ficha pública utiliza o mesmo conjunto de identificadores obrigatórios do servidor. Gênero continua opcional porque o formulário e a regra vigentes não o definem como obrigatório.
 - P17 — Respostas de clientes incluem somente a lista dos nomes dos campos obrigatórios ausentes e um indicador de completude. A tela identifica registros anteriores incompletos quando aparecem em uma pesquisa. Nenhum valor é inventado e nenhuma linha é alterada automaticamente.
@@ -46,4 +46,3 @@ Não foi necessária migration. As colunas cadastrais existentes continuam aceit
 - Atualizar este relatório e a matriz com SHA final, resultados do CI e identificadores de deployment depois da implantação.
 - Executar a leitura agregada da situação atual dos registros no banco de Desenvolvimento usando uma sessão autorizada. O endpoint e a interface indicam registros incompletos sem divulgar seus valores.
 - Não ativar provedores externos. WhatsApp, e-mail real e integrações externas permanecem fora desta OS.
-
