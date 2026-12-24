@@ -13,6 +13,7 @@ class Settings(BaseSettings):
         default="http://localhost:5500,http://127.0.0.1:5500",
         alias="CORS_ORIGINS",
     )
+    cors_preview_origin: str = Field(default="", alias="CORS_PREVIEW_ORIGIN")
     session_ttl_minutes: int = Field(default=30, ge=5, le=1440, alias="SESSION_TTL_MINUTES")
     gmail_sender_email: str = Field(default="", alias="SMTP_USERNAME")
     gmail_client_id: str = Field(default="", alias="GMAIL_CLIENT_ID")
@@ -23,7 +24,15 @@ class Settings(BaseSettings):
 
     @property
     def allowed_origins(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        origins = [
+            origin.strip().rstrip("/")
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
+        preview_origin = self.cors_preview_origin.strip().rstrip("/")
+        if preview_origin and preview_origin not in origins:
+            origins.append(preview_origin)
+        return origins
 
     @property
     def gmail_delivery_configured(self) -> bool:
@@ -47,4 +56,5 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
 
