@@ -20,7 +20,7 @@ O refresh token só existe no serviço `medficha-api` do ambiente Desenvolviment
 - Renovação OAuth simulada com `refresh_token` grant e validação do escopo exato.
 - Requisição exclusiva ao endpoint `users.messages.send`; nenhum transporte SMTP ou endpoint de leitura.
 - Remetente institucional diferente do destinatário, com `To` encaminhado somente para a caixa aprovada.
-- Recusa de escopo extra, remetente incorreto e endereço externo não sintético.
+- Recusa de escopo extra, ausência de destinatário autorizado e endereço externo não sintético.
 - Conteúdo da senha provisória inclui o login sintético, o link do Preview e a senha aleatória de 12 dígitos.
 - Testes de integração já existentes cobrem reset de senha, expiração/uso único de token, mudança obrigatória no primeiro acesso, hash e isolamento de contas.
 
@@ -30,4 +30,18 @@ LA-MED-062 a LA-MED-065 foram aplicadas como critérios no adaptador, configura�
 
 ## Estado da implantação
 
-Preencher após CI e deployment: SHA, workflow, status do Railway, status do Preview, entrega controlada sanitizada, validação do reset e rotação administrativa. Não incluir e-mail com token, credenciais, senha ou valores pessoais no relatório.
+| Evidência | Resultado |
+| --- | --- |
+| PR | #14 integrado à `development`; merge SHA `07c345ab6d930f9b0e9f6724470984ddf070154d` |
+| CI | Execução #84 aprovada; 66 testes, lint e validação da migration concluídos |
+| Railway | Deployment `04090a64-d125-458d-9da7-27fa5afe673f` concluído em Desenvolvimento sobre o merge SHA |
+| Predeploy | Migration existente verificada e seed sintético concluído; o seed aplicou a rotação administrativa configurada e invalida sessões anteriores quando credenciais mudam |
+| API | `/health` retornou `ok`; `/ready` retornou `ready` |
+| Vercel | Deployment `dpl_A6UahTzyuu7VLSefLU7oMjC47dta` pronto no ambiente não produtivo `staging`, a partir do mesmo SHA |
+| Recuperação ao vivo | O Preview canônico recebeu resposta neutra de sucesso da API para a solicitação controlada. A interface não distingue conta inexistente de falha de entrega. |
+| Entrega Gmail | Pendente de confirmação independente. O app usa apenas `gmail.send` e não lê a caixa postal; a resposta neutra não comprova aceitação pelo Gmail. |
+| Senha provisória | Conteúdo e geração de 12 dígitos cobertos por testes automatizados; envio ao destinatário de teste não foi confirmado ao vivo neste ciclo. |
+| CET | LA-MED-062 a LA-MED-065 aplicadas no código e registradas aqui; publicação no CET permanece pendente. |
+
+Nenhum valor de e-mail, senha, token ou credencial OAuth foi incluído neste relatório. A recuperação ao vivo e o estado do deployment não produtivo estão detalhados em `OS-MED-HEF-007-R2-matriz.md`.
+
