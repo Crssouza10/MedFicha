@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 2541)
+Total output lines: 106
+
 # Contratos de integração do frontend
 
 **Escopo** MEDFICHA em desenvolvimento. A OS-MED-HEF-005 usa a ficha integral de duas páginas como instrumento de cadastramento. Os dados cadastrais e respostas ficam associados à mesma clínica e à versão do questionário.
@@ -9,7 +12,7 @@
 | `POST /api/v1/auth/login` | Inicia sessão por e-mail e senha | Público |
 | `GET /api/v1/auth/memberships` | Lista clínicas ativas e papéis da sessão | Sessão válida |
 | `POST /api/v1/auth/logout` | Revoga a sessão atual | Sessão válida |
-| `POST /api/v1/auth/password-reset/request` | Solicita recuperação com resposta genérica, limite de tentativas e envio simulado em Desenvolvimento | Público |
+| `POST /api/v1/auth/password-reset/request` | Solicita recuperação com resposta genérica, limite de tentativas e envio pela Gmail API em Desenvolvimento, restrito ao destinatário autorizado | Público |
 | `POST /api/v1/auth/password-reset/confirm` | Consome token individual temporário, atualiza senha e revoga sessões | Token válido, de uso único |
 
 O token bearer é mantido somente na memória do navegador. A clínica selecionada nunca é considerada prova de autorização. Todas as rotas de dados validam membership no servidor.
@@ -40,45 +43,7 @@ Na ficha, telefone, e-mail, CPF e CEP são normalizados pela API. A pesquisa de 
 | `POST /api/v1/clinics/{clinic_id}/appointments` | Cria agendamento pendente | owner, admin, attendant ou professional vinculado à própria agenda |
 | `POST /api/v1/clinics/{clinic_id}/appointments/{appointment_id}/cancel` | Cancela e libera o horário | equipe autorizada |
 
-A criação recebe `client_id`, `professional_id`, `appointment_type`, `appointment_date`, `start_time` e duração em minutos. O servidor converte o horário com o fuso cadastrado para a clínica, verifica expediente e intervalo e retorna `409` para conflito. As exclusion constraints PostgreSQL existentes continuam responsáveis pela proteção contra concorrência entre transações.
-
-## Anamnese individual
-
-| Método e rota | Finalidade | Acesso |
-|---|---|---|
-| `POST /api/v1/clinics/{clinic_id}/intake-links` | Cria ficha vinculada a cliente e versão publicada | owner, admin, attendant |
-| `GET /api/v1/public/intake` | Lê versão do questionário pelo token individual | token válido |
-| `PUT /api/v1/public/intake/answers` | Valida e salva as respostas | token válido |
-| `POST /api/v1/public/intake/confirm` | Confirma, consome o link e completa apenas campos cadastrais ainda vazios | token válido |
-| `GET /api/v1/clinics/{clinic_id}/anamneses` | Lista status e versão, sem conteúdo clínico | owner, admin, attendant |
-| `GET /api/v1/clinics/{clinic_id}/anamneses/{anamnesis_id}` | Lê respostas e esquema versionado, com auditoria | owner, admin, attendant |
-
-O token fica no fragmento da URL, é removido do histórico visível assim que capturado e permanece apenas em memória durante o preenchimento. Nenhum envio por WhatsApp ou provedor externo foi habilitado.
-
-## Erros da interface
-
-- `401` encerra a sessão em memória e solicita novo login.
-- `403` indica papel insuficiente.
-- `404` não revela recursos de outra clínica.
-- `409` informa colisão de horário ou unicidade.
-- `422` apresenta validação de campo, expediente ou ficha.
-- Erros de rede permanecem visíveis na interface e não são gravados no navegador.
-
-O formulário e as rotas públicas destinam-se somente a dados sintéticos durante este ciclo. A ficha cadastral é registrada após uma etapa de revisão. O salvamento emite um token aleatório válido por 30 minutos, armazena apenas seu hash e o usa para consultar horários e realizar um único agendamento. A API não oferece busca ou leitura pública de cadastros existentes.
-
-
-## Ficha de anamnese e agendamento públicos — OS-MED-HEF-005
-
-| Método e rota | Finalidade | Acesso |
-|---|---|---|
-| `GET /api/v1/public/clinics` | Lista clínicas ativas que habilitaram o fluxo público | Público, limitado |
-| `GET /api/v1/public/clinics/{clinic_id}/questionnaire` | Retorna o questionário publicado e sua versão para a clínica | Público, clínica habilitada, limitado |
-| `POST /api/v1/public/clinics/{clinic_id}/client-registration` | Confirma a ficha integral, cria cliente e anamnese e emite token de agendamento | Público, clínica habilitada, limite de tentativas |
-| `GET /api/v1/public/clinics/{clinic_id}/professionals` | Lista nome, expediente e intervalos de profissionais ativos | Público, clínica habilitada |
-| `GET /api/v1/public/clinics/{clinic_id}/availability` | Lista horários livres calculados no servidor | `Authorization: Booking <token>` |
-| `POST /api/v1/public/clinics/{clinic_id}/appointments` | Confirma um agendamento para o cliente vinculado ao token | `Authorization: Booking <token>`, token consumido uma vez |
-
-O corpo de cadastro público contém `answers` com os IDs da versão retornada e um campo honeypot `website`. A clínica é identificada por ID e precisa ter `public_booking_enabled=true`. O servidor valida os campos contra a versão publicada e grava o perfil do cliente, as respostas integrais, a confirmação e o token de agendamento em uma transação. A versão 2 requer todos os dados pessoais da ficha, mas mantém perguntas clínicas opcionais. CPF duplicado ou combinação repetida de nome e telefone recebe conflito genérico, sem revelar cadastros existentes.
+A criação recebe `client_id`, `professional_id`, `appointment_type`, `appointment_date`, `start_time` e duração em minutos. O servidor converte o horário com o fuso cadastrado para a clínica, verifica expediente e intervalo e retorna `409` para conflito.…741 tokens truncated…po de cadastro público contém `answers` com os IDs da versão retornada e um campo honeypot `website`. A clínica é identificada por ID e precisa ter `public_booking_enabled=true`. O servidor valida os campos contra a versão publicada e grava o perfil do cliente, as respostas integrais, a confirmação e o token de agendamento em uma transação. A versão 2 requer todos os dados pessoais da ficha, mas mantém perguntas clínicas opcionais. CPF duplicado ou combinação repetida de nome e telefone recebe conflito genérico, sem revelar cadastros existentes.
 
 O formulário mostra a data da clínica como somente leitura. Um adaptador CEP opcional pode ser injetado em `window.MEDFICHA_CEP_LOOKUP`, recebendo apenas oito dígitos e retornando `{found, street, city}`. O endereço é preenchido somente se estiver vazio. Sem adaptador, a consulta externa permanece inativa e há orientação para preenchimento manual.
 
@@ -102,4 +67,5 @@ A proteção contra abuso nesta versão usa limites por IP e telefone em memóri
 | `GET /api/v1/clinics/{clinic_id}/client-portal/anamneses/{anamnesis_id}` | Lê ficha própria confirmada | Cliente autenticado; IDs de terceiros recebem 404 |
 
 O `POST /clients` do atendente cria o vínculo à conta individual na mesma transação do cliente. A resposta informa somente `account_delivery_status`, nunca a senha. Se a entrega falhar, o cadastro continua salvo e o usuário pode usar recuperação de senha. O servidor exige troca da credencial provisória no primeiro acesso.
+
 
