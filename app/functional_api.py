@@ -261,6 +261,7 @@ def create_client(
     return {
         **ClientResponse.model_validate(value).model_dump(mode="json"),
         "account_delivery_status": account.credential_delivery_status,
+        "account_link_status": "linked",
     }
 
 
@@ -291,6 +292,7 @@ def update_client(
         setattr(value, key, field_value)
     temporary_password: str | None = None
     account_delivery_status = account.credential_delivery_status if account else None
+    account_link_status = "linked" if account else "not_provisioned"
     try:
         if linked_user is not None:
             linked_user.full_name = payload.full_name
@@ -319,6 +321,7 @@ def update_client(
                 db.add(account)
                 db.flush()
                 account_delivery_status = account.credential_delivery_status
+                account_link_status = "linked"
                 _audit(
                     db,
                     clinic_id,
@@ -328,6 +331,8 @@ def update_client(
                     account.id,
                     {"delivery_status": account_delivery_status},
                 )
+            else:
+                account_link_status = "confirmation_required"
         if was_active and not value.is_active and linked_user is not None:
             db.execute(
                 update(AuthSession)
@@ -364,6 +369,7 @@ def update_client(
     return {
         **ClientResponse.model_validate(value).model_dump(mode="json"),
         "account_delivery_status": account_delivery_status,
+        "account_link_status": account_link_status,
     }
 
 

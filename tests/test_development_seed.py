@@ -2,7 +2,17 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from app.models import AuthSession, Client, Clinic, ClinicMembership, Professional, QuestionnaireVersion, User, WorkDay, utc_now
+from app.models import (
+    AuthSession,
+    Client,
+    Clinic,
+    ClinicMembership,
+    Professional,
+    QuestionnaireVersion,
+    User,
+    WorkDay,
+    utc_now,
+)
 from app.security import hash_token, verify_password
 from scripts.seed_development import ensure_synthetic_records
 

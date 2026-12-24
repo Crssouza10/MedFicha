@@ -287,6 +287,7 @@ class ClientResponse(BaseModel):
     gender: str | None
     is_active: bool
     account_delivery_status: str | None = None
+    account_link_status: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

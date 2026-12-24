@@ -191,6 +191,30 @@ def test_attendant_save_of_existing_client_provisions_account_after_commit(
     assert user.must_change_password is True
 
 
+def test_existing_identity_is_not_automatically_linked_to_legacy_client(api_client, db_session):
+    clinic, owner = create_member(db_session, email="existing-link-owner@example.test")
+    owner_login = login(api_client, owner.email, "correct-horse-battery-staple")
+    headers = {"Authorization": f"Bearer {owner_login['access_token']}"}
+    existing_client = Client(clinic_id=clinic.id, full_name="Cliente legado sintético")
+    existing_user = User(
+        email="existing-person@example.test",
+        full_name="Conta de pessoa sintética",
+        password_hash=hash_password("existing-person-password-2026"),
+    )
+    db_session.add_all([existing_client, existing_user])
+    db_session.commit()
+
+    response = api_client.put(
+        f"/api/v1/clinics/{clinic.id}/clients/{existing_client.id}",
+        headers=headers,
+        json=client_payload(email=existing_user.email),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["account_link_status"] == "confirmation_required"
+    assert db_session.query(ClientAccount).count() == 0
+
+
 def test_collaborator_management_role_boundaries_last_master_and_session_revocation(
     api_client, db_session, monkeypatch
 ):

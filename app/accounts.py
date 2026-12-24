@@ -5,7 +5,6 @@ from datetime import timedelta
 
 from app.config import get_settings
 from app.email_service import send_transactional_email
-from app.models import utc_now
 
 TEMPORARY_PASSWORD_TTL = timedelta(hours=24)
 

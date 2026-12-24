@@ -3,8 +3,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.middleware.cors import CORSMiddleware
 
-from app.api import public_router, router
 from app.access_api import router as access_router
+from app.api import public_router, router
 from app.auth import router as auth_router
 from app.config import get_settings
 from app.database import get_db

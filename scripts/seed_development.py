@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_session_factory
 from app.models import (
-    AuthSession,
     AuditEvent,
+    AuthSession,
     Client,
     ClientAccount,
     Clinic,

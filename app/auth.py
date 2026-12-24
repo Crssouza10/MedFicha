@@ -123,7 +123,7 @@ def memberships(
         )
         .order_by(Clinic.name)
     ).all()
-    for account, _client, clinic in client_rows:
+    for _account, _client, clinic in client_rows:
         result.setdefault(
             str(clinic.id),
             ClinicMembershipResponse(
