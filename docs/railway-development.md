@@ -15,6 +15,12 @@ A API já possui a variável `DATABASE_URL` e usa o serviço Postgres do mesmo a
 
 O serviço está conectado à branch `development`. O merge autorizado de um PR direcionado somente a `development` pode iniciar o deployment pela integração Git. Conferir o estado do PostgreSQL, o healthcheck e o resultado da migration antes de considerar o ambiente pronto. A migration `20261223_0005` ainda precisa de validação em CI e da implantação do candidato, sempre nesse ambiente.
 
+## Senha da conta sintética administrativa
+
+O pre-deploy executa `python -m scripts.seed_development` para preparar os dados sintéticos. O seed usa `MEDFICHA_DEV_ADMIN_PASSWORD` na criação da conta ou ao trocar o e-mail configurado do administrador existente. Em execuções posteriores com o mesmo e-mail, preserva a senha já gravada, inclusive após a redefinição por e-mail.
+
+Para uma rotação intencional em Desenvolvimento, execute uma vez `python -m scripts.seed_development --rotate-admin-password` com o novo valor configurado no ambiente protegido. Quando a senha muda, a operação revoga as sessões anteriores. Mantenha a opção fora do comando automático de pre-deploy.
+
 ## Fronteira de segurança
 
 `/health` verifica o processo e `/ready` verifica acesso ao banco. A URL privada Railway não comprova, por si, TLS validado na conexão. Antes de dados pessoais reais, verificar modo TLS e certificado, criptografia em repouso, acesso de operadores e requisitos de privacidade.
