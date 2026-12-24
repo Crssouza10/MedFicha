@@ -258,6 +258,18 @@
   @media(max-width:700px){.form-grid{grid-template-columns:1fr}}
   .form-campo label{font-weight:700;color:var(--azul-escuro);margin-bottom:5px;font-size:.86rem;display:block}
   .form-campo input,.form-campo select{padding:12px 14px;border:2px solid #cbd5e1;border-radius:10px;font-size:.98rem;font-weight:600;background:#fff;width:100%}
+  .form-campo.com-erro input,.form-campo.com-erro select{border-color:var(--vermelho);box-shadow:0 0 0 3px rgba(220,38,38,.1)}
+  .client-field-error{display:block;color:#b91c1c;font-size:.82rem;font-weight:700;margin-top:4px}
+  .client-form-errors{margin:12px 0;padding:12px 14px;border:1px solid #fecaca;border-radius:12px;background:#fef2f2;color:#991b1b}
+  .client-form-errors[hidden]{display:none}.client-form-errors ul{margin:6px 0 0 20px}
+  .client-incomplete{display:inline-block;margin:4px 0 0;color:#9a3412;font-size:.78rem;font-weight:700}
+  .client-confirm-copy{padding:24px 28px 8px;color:var(--texto)}
+  .client-confirm-copy ul{margin:10px 0 0 20px;color:var(--cinza)}
+  .client-confirm-actions{display:flex;justify-content:flex-end;gap:10px;padding:16px 28px 26px;flex-wrap:wrap}
+  .client-confirm-actions button{border-radius:10px;padding:12px 20px;font-weight:800;cursor:pointer}
+  .client-confirm-cancel{border:2px solid #cbd5e1;color:var(--cinza);background:#fff}
+  .client-confirm-submit{border:2px solid #b91c1c;color:#fff;background:#dc2626}
+  .client-confirm-submit:hover{background:#b91c1c}
   .dias-check{display:flex;flex-wrap:wrap;gap:7px}
   .dia-chip{position:relative}
   .dia-chip input{position:absolute;opacity:0}
@@ -303,7 +315,7 @@
   #cliCepStatus{min-height:1.2em;margin:4px 0 0;color:#596b84;font-size:.84rem}
   @media(min-width:769px){.client-actions-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
   .client-action{width:100%;border:0;border-radius:14px;padding:15px 18px;color:#fff;font-size:1rem;font-weight:700;cursor:pointer}
-  .client-action.blue{background:#1d63d4}.client-action.green{background:#159447}.client-action.orange{background:#e99413}.client-action.purple{background:#7850c7}
+  .client-action.blue{background:#1d63d4}.client-action.green{background:#159447}.client-action.orange{background:#e99413}
   .client-search{margin:16px 0 12px;padding:14px;background:#f1f5f9;border-radius:12px}
   .client-search label{display:block;font-weight:700;color:var(--azul-escuro);margin-bottom:6px}
   .client-search div{display:flex;gap:8px;flex-wrap:wrap}.client-search input{flex:1;min-width:220px;padding:12px;border:1px solid #cbd5e1;border-radius:10px}
@@ -644,23 +656,23 @@
       <div class="client-actions-grid" aria-label="Ações do cadastro do cliente">
         <button class="client-action blue" onclick="abrirEnvioFicha()">➤ Enviar Ficha Anamnese</button>
         <button class="client-action green" onclick="cadastrarClienteManual()">♙ Cadastrar Cliente</button>
-        <button class="client-action purple" onclick="procurarCliente()">⌕ Procurar Cliente</button>
       </div>
       <div class="crud-toolbar">
         <h3 style="color:var(--azul-escuro)">Clientes <span class="contador" style="background:var(--azul)" id="contadorCli">0</span></h3>
       </div>
       <div class="form-prof azul" id="formCli">
         <h4 id="formCliTitulo">➕ Cadastrar Novo Cliente</h4>
+        <div id="clientFormErrors" class="client-form-errors" role="alert" aria-live="polite" hidden></div>
         <input type="hidden" id="cliId">
         <div class="form-grid">
-          <div class="form-campo"><label>👤 Nome Completo</label><input type="text" id="cliNome" placeholder="Ex: Maria da Silva"></div>
-          <div class="form-campo"><label>📱 Telefone</label><input type="tel" id="cliTel" placeholder="(00) 00000-0000" maxlength="32"></div>
-          <div class="form-campo"><label>✉️ E-mail</label><input type="email" id="cliEmail" maxlength="320" autocomplete="email"></div>
-          <div class="form-campo" style="grid-column:1/-1"><label>🏠 Endereço</label><input type="text" id="cliEndereco" maxlength="240" autocomplete="street-address"></div>
-          <div class="form-campo"><label>📮 CEP</label><input type="text" id="cliCep" maxlength="9" placeholder="99999-999" autocomplete="postal-code"><p id="cliCepStatus" aria-live="polite"></p></div>
-          <div class="form-campo"><label>🏙️ Cidade</label><input type="text" id="cliCidade" maxlength="120" autocomplete="address-level2"></div>
-          <div class="form-campo"><label>🎂 Data de Nascimento</label><input type="date" id="cliNasc"></div>
-          <div class="form-campo"><label>🔢 CPF</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="14"></div>
+          <div class="form-campo"><label for="cliNome">👤 Nome Completo *</label><input type="text" id="cliNome" placeholder="Ex: Maria da Silva" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliTel">📱 Telefone *</label><input type="tel" id="cliTel" placeholder="+55(DD)99999-9999" maxlength="32" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliEmail">✉️ E-mail *</label><input type="email" id="cliEmail" maxlength="320" autocomplete="email" required aria-required="true"></div>
+          <div class="form-campo" style="grid-column:1/-1"><label for="cliEndereco">🏠 Endereço *</label><input type="text" id="cliEndereco" maxlength="240" autocomplete="street-address" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliCep">📮 CEP *</label><input type="text" id="cliCep" maxlength="9" placeholder="99999-999" autocomplete="postal-code" required aria-required="true"><p id="cliCepStatus" aria-live="polite"></p></div>
+          <div class="form-campo"><label for="cliCidade">🏙️ Cidade *</label><input type="text" id="cliCidade" maxlength="120" autocomplete="address-level2" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliNasc">🎂 Data de Nascimento *</label><input type="date" id="cliNasc" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliCpf">🔢 CPF *</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="14" required aria-required="true"></div>
           <div class="form-campo" style="grid-column:1/-1"><label>⚧ Gênero</label>
             <select id="cliGenero"><option value="">Selecione</option><option>Feminino</option><option>Masculino</option><option>Outro</option></select></div>
         </div>
@@ -677,6 +689,23 @@
         <table><thead><tr><th>Nome</th><th>Telefone</th><th>Nascimento</th><th>CPF</th><th>Gênero</th><th>Ações</th></tr></thead>
         <tbody id="tabelaCli"></tbody></table>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-inativar-cliente" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="clientDeactivateTitle" style="max-width:560px">
+    <div class="modal-header">
+      <div><h2 id="clientDeactivateTitle">Inativar cliente?</h2><p>Confirme a alteração do cadastro</p></div>
+      <button class="fechar" type="button" aria-label="Fechar confirmação" onclick="cancelarInativacaoCliente()">✕</button>
+    </div>
+    <div class="client-confirm-copy">
+      <p>O cliente ficará indisponível para novos agendamentos.</p>
+      <ul><li>O cadastro será preservado.</li><li>As fichas de anamnese serão preservadas.</li><li>O histórico de consultas será mantido.</li></ul>
+    </div>
+    <div class="client-confirm-actions">
+      <button type="button" class="client-confirm-cancel" onclick="cancelarInativacaoCliente()">Cancelar</button>
+      <button type="button" class="client-confirm-submit" id="confirmClientDeactivate" onclick="confirmarInativacaoCliente()">Inativar Cliente</button>
     </div>
   </div>
 </div>
@@ -1142,3 +1171,4 @@
 <script src="frontend.js"></script>
 </body>
 </html>
+
