@@ -85,3 +85,21 @@ O formulário mostra a data da clínica como somente leitura. Um adaptador CEP o
 Para links individuais do atendente, o token já vincula a anamnese ao cliente e à clínica. Na confirmação, dados pessoais preenchem apenas atributos cadastrais vazios. Uma resposta anônima não sobrescreve dados já existentes. A equipe owner, admin e attendant pode abrir fichas conforme a autorização registrada pela clínica e a leitura é auditada. Nenhuma busca pública de cliente existe.
 
 A proteção contra abuso nesta versão usa limites por IP e telefone em memória do processo, honeypot e token de uso único. O limite não é distribuído entre réplicas e CORS não é autenticação. Exigir limitação distribuída ou controle de borda antes de uso público em produção. Preenchimento por voz e envio por WhatsApp continuam desativados nesta etapa.
+
+## Gestão de acesso e portal — OS-MED-HEF-007
+
+| Método e rota | Finalidade | Acesso |
+|---|---|---|
+| `POST /api/v1/auth/password/change` | Troca a senha provisória e revoga sessões anteriores | Sessão ativa; este é o único endpoint operacional liberado antes da troca |
+| `GET /api/v1/clinics/{clinic_id}/collaborators` | Lista colaboradores por nome/e-mail, incluindo inativos quando solicitado | owner/admin |
+| `POST /api/v1/clinics/{clinic_id}/collaborators` | Cria membro; senha provisória aleatória só para conta nova | owner/admin; somente owner pode conceder papel Master |
+| `PUT /api/v1/clinics/{clinic_id}/collaborators/{user_id}` | Atualiza nome e papel, sem permitir troca comum de e-mail | owner/admin, com restrição de owner para Master |
+| `POST /api/v1/clinics/{clinic_id}/collaborators/{user_id}/deactivate` | Inativa vínculo e revoga as sessões | owner/admin |
+| `POST /api/v1/clinics/{clinic_id}/collaborators/{user_id}/reactivate` | Reativa vínculo | owner/admin |
+| `GET /api/v1/clinics/{clinic_id}/client-portal/profile` | Lê cadastro individual | Cliente autenticado, e-mail confirmado, cliente derivado da sessão |
+| `GET /api/v1/clinics/{clinic_id}/client-portal/appointments` | Lê agendamentos próprios | Cliente autenticado |
+| `GET /api/v1/clinics/{clinic_id}/client-portal/anamneses` | Lista fichas confirmadas próprias | Cliente autenticado |
+| `GET /api/v1/clinics/{clinic_id}/client-portal/anamneses/{anamnesis_id}` | Lê ficha própria confirmada | Cliente autenticado; IDs de terceiros recebem 404 |
+
+O `POST /clients` do atendente cria o vínculo à conta individual na mesma transação do cliente. A resposta informa somente `account_delivery_status`, nunca a senha. Se a entrega falhar, o cadastro continua salvo e o usuário pode usar recuperação de senha. O servidor exige troca da credencial provisória no primeiro acesso.
+
