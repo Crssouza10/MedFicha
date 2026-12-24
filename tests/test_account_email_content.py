@@ -23,7 +23,8 @@ def test_temporary_access_message_contains_synthetic_login(monkeypatch):
     )
     recipient, subject, body = sent[0]
     assert recipient == "cliente.dev@example.test"
-    assert subject == "Acesso à sua conta MEDFICHA"
+    assert subject == "Acesso inicial ao MEDFICHA"
     assert "https://medficha-preview.example.test" in body
     assert "cliente.dev@example.test" in body
     assert "012345678901" in body
+
