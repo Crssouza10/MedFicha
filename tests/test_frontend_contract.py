@@ -55,8 +55,13 @@ def test_frontend_uses_api_without_demo_records_or_browser_persistence():
     assert "window.MEDFICHA_CEP_LOOKUP" in script
     assert "const result=await lookup(digits)" in script
     assert "if(street&&!address.value.trim())" in script
-    assert html.count('type="password"') == 3
-    assert html.count("alternarSenha(") == 3
+    assert html.count('type="password"') >= 6
+    assert html.count("alternarSenha(") >= 6
+    assert 'data-modal="colaboradores"' in html
+    assert 'id="modal-colaboradores"' in html
+    assert "/client-portal/profile" in script
+    assert 'id="modal-password-change"' in html
+    assert "changeTemporaryPassword" in script
     assert "O cadastro, as fichas e o histórico foram preservados." in script
     assert "group.appendChild(input);" in script
     assert '"Booking "+bookingToken' in script
@@ -119,4 +124,21 @@ def test_legacy_profile_completeness_is_identified_without_autofill():
     assert "profile_complete" in script
     assert "Cadastro pendente" in html or "Cadastro pendente" in script
     assert "window.MEDFICHA_CEP_LOOKUP" in script
+
+
+def test_login_recovery_and_collaborator_permissions_are_explicit():
+    root = Path(__file__).parents[1]
+    html = (root / "index.html").read_text(encoding="utf-8")
+    script = (root / "frontend.js").read_text(encoding="utf-8")
+
+    assert 'id="loginUser"' in html and 'id="loginUser" autocomplete="username"' in html
+    assert 'id="loginPass"' in html and 'required aria-required="true"' in html
+    assert 'id="resetEmailError"' in html
+    assert "E-mail é obrigatório." in script
+    assert "Informe um e-mail válido." in script
+    assert 'colaboradores:["owner","admin"]' in script
+    assert '"agenda-cliente":["client"]' in script
+    assert "/collaborators" in script
+    assert "/reactivate" in script and "/deactivate" in script
+
 

@@ -3,6 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.middleware.cors import CORSMiddleware
 
+from app.access_api import router as access_router
 from app.api import public_router, router
 from app.auth import router as auth_router
 from app.config import get_settings
@@ -24,6 +25,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(auth_router)
+app.include_router(access_router)
 app.include_router(router)
 app.include_router(functional_router)
 app.include_router(public_router)
@@ -45,3 +47,4 @@ def readiness(db: Session = Depends(get_db)) -> dict[str, str]:
             detail="Database readiness check failed.",
         ) from exc
     return {"status": "ready"}
+

@@ -1,7 +1,19 @@
+from datetime import timedelta
+
 from sqlalchemy import func, select
 
-from app.models import Client, Clinic, ClinicMembership, Professional, QuestionnaireVersion, User, WorkDay
-from app.security import verify_password
+from app.models import (
+    AuthSession,
+    Client,
+    Clinic,
+    ClinicMembership,
+    Professional,
+    QuestionnaireVersion,
+    User,
+    WorkDay,
+    utc_now,
+)
+from app.security import hash_token, verify_password
 from scripts.seed_development import ensure_synthetic_records
 
 
@@ -85,3 +97,41 @@ def test_seed_prepares_exclusive_synthetic_attendant_without_rotating_existing_p
     assert memberships[0].role == "attendant"
     assert verify_password(values["attendant_password"], attendant.password_hash)
     assert not verify_password(rotated["attendant_password"], attendant.password_hash)
+
+
+def test_seed_rebinds_only_the_single_master_and_revokes_old_sessions(db_session):
+    values = {
+        "clinic_name": "Clínica MEDFICHA Rebind Sintética",
+        "admin_email": "old-admin@example.test",
+        "admin_name": "Admin Sintético",
+        "admin_password": "original-admin-password-2026",
+    }
+    clinic_id, user_id, _, _ = ensure_synthetic_records(db_session, **values)
+    session = AuthSession(
+        user_id=user_id,
+        token_hash=hash_token("synthetic-seed-session"),
+        expires_at=utc_now() + timedelta(hours=1),
+    )
+    db_session.add(session)
+    db_session.commit()
+
+    rotated = {
+        **values,
+        "admin_email": "new-admin@example.test",
+        "admin_password": "new-admin-password-2026",
+    }
+    ensure_synthetic_records(db_session, **rotated)
+
+    admin = db_session.get(User, user_id)
+    assert admin is not None and admin.email == "new-admin@example.test"
+    assert verify_password(rotated["admin_password"], admin.password_hash)
+    db_session.refresh(session)
+    assert session.revoked_at is not None
+    membership = db_session.scalar(
+        select(ClinicMembership).where(
+            ClinicMembership.clinic_id == clinic_id,
+            ClinicMembership.user_id == user_id,
+        )
+    )
+    assert membership is not None and membership.role == "owner" and membership.is_active
+

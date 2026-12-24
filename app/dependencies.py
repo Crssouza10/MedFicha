@@ -20,9 +20,11 @@ class Identity:
     session: AuthSession
 
 
-def get_identity(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
+def _get_identity(
+    credentials: HTTPAuthorizationCredentials | None,
+    db: Session,
+    *,
+    allow_password_change: bool,
 ) -> Identity:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated.")
@@ -42,7 +44,34 @@ def get_identity(
     user = db.get(User, session_record.user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated.")
+    temporary_expiry = user.temporary_password_expires_at
+    if temporary_expiry is not None and temporary_expiry.tzinfo is None:
+        temporary_expiry = temporary_expiry.replace(tzinfo=timezone.utc)
+    if user.must_change_password and temporary_expiry is not None and temporary_expiry <= now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Senha provisória expirada. Solicite a recuperação de senha.",
+        )
+    if user.must_change_password and not allow_password_change:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Atualize a senha provisória antes de acessar os dados.",
+        )
     return Identity(user=user, session=session_record)
+
+
+def get_identity(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> Identity:
+    return _get_identity(credentials, db, allow_password_change=False)
+
+
+def get_identity_allow_password_change(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> Identity:
+    return _get_identity(credentials, db, allow_password_change=True)
 
 
 def require_clinic_role(*allowed_roles: str):
@@ -65,3 +94,4 @@ def require_clinic_role(*allowed_roles: str):
         return membership
 
     return dependency
+

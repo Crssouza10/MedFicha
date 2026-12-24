@@ -2,22 +2,26 @@ import os
 from datetime import time
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_session_factory
 from app.models import (
+    AuditEvent,
+    AuthSession,
     Client,
+    ClientAccount,
     Clinic,
     ClinicMembership,
     Professional,
     QuestionnaireVersion,
     User,
     WorkDay,
+    utc_now,
 )
 from app.questionnaire import QUESTIONNAIRE_V2
-from app.security import hash_password
+from app.security import hash_password, verify_password
 
 
 def ensure_synthetic_records(
@@ -40,7 +44,30 @@ def ensure_synthetic_records(
     clinic.is_active = True
     clinic.public_booking_enabled = True
 
-    admin = db.scalar(select(User).where(User.email == normalized_email))
+    admin = db.scalar(select(User).where(User.email == normalized_email).with_for_update())
+    if admin is None:
+        owners = list(
+            db.scalars(
+                select(User)
+                .join(ClinicMembership, ClinicMembership.user_id == User.id)
+                .where(
+                    ClinicMembership.clinic_id == clinic.id,
+                    ClinicMembership.is_active.is_(True),
+                    ClinicMembership.role.in_(("owner", "admin")),
+                )
+                .with_for_update()
+            )
+        )
+        if len(owners) == 1:
+            candidate = owners[0]
+            collision = db.scalar(
+                select(User.id).where(User.email == normalized_email, User.id != candidate.id)
+            )
+            if collision is not None:
+                raise ValueError("The configured development admin email belongs to another account.")
+            admin = candidate
+        elif len(owners) > 1:
+            raise ValueError("Cannot safely rebind the development admin email while multiple Masters exist.")
     if admin is None:
         admin = User(
             email=normalized_email,
@@ -50,9 +77,41 @@ def ensure_synthetic_records(
         db.add(admin)
         db.flush()
     else:
+        password_changed = not verify_password(admin_password, admin.password_hash)
+        email_changed = admin.email != normalized_email
+        existing_membership = db.scalar(
+            select(ClinicMembership).where(
+                ClinicMembership.clinic_id == clinic.id,
+                ClinicMembership.user_id == admin.id,
+            )
+        )
+        if existing_membership is not None and existing_membership.role not in ("owner", "admin"):
+            raise ValueError("The configured development admin account is not a Master in this clinic.")
+        if email_changed:
+            admin.email = normalized_email
         admin.full_name = admin_name.strip()
-        admin.password_hash = hash_password(admin_password)
+        if password_changed:
+            admin.password_hash = hash_password(admin_password)
+        admin.must_change_password = False
+        admin.temporary_password_expires_at = None
         admin.is_active = True
+        if email_changed or password_changed:
+            now = utc_now()
+            db.execute(
+                update(AuthSession)
+                .where(AuthSession.user_id == admin.id, AuthSession.revoked_at.is_(None))
+                .values(revoked_at=now)
+            )
+            db.add(
+                AuditEvent(
+                    clinic_id=clinic.id,
+                    actor_user_id=admin.id,
+                    action="auth.admin_credentials_rotated",
+                    object_type="user",
+                    object_id=str(admin.id),
+                    details={"email_changed": email_changed, "password_changed": password_changed},
+                )
+            )
 
     membership = db.scalar(
         select(ClinicMembership).where(
@@ -60,6 +119,13 @@ def ensure_synthetic_records(
             ClinicMembership.user_id == admin.id,
         )
     )
+    if db.scalar(
+        select(ClientAccount).where(
+            ClientAccount.clinic_id == clinic.id,
+            ClientAccount.user_id == admin.id,
+        )
+    ) is not None:
+        raise ValueError("The development admin account cannot also be an individual client account.")
     if membership is None:
         db.add(ClinicMembership(clinic_id=clinic.id, user_id=admin.id, role="owner"))
     else:
@@ -257,3 +323,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

@@ -17,6 +17,8 @@ A interface preserva o Módulo Avaliação e o módulo autenticado do atendente.
 - Sessões opacas revogáveis, armazenadas apenas como hash
 - Tokens públicos de ficha e agendamento armazenados apenas como hash
 - Vínculos de usuários, papéis e referências de dados escopados por clínica
+- Contas individuais ligadas a clientes, com credencial provisória e troca obrigatória no primeiro acesso
+- Administração de colaboradores e portal do cliente com autorização em cada rota
 - Questionários versionados em `app/questionnaire.py`, `docs/questionnaire-v1.md` e `docs/questionnaire-v2.md`
 - Constraints PostgreSQL para evitar sobreposição de agendamentos ativos
 
@@ -33,7 +35,9 @@ A migration `20261223_0004` acrescenta e-mail, endereço, CEP e cidade ao perfil
 
 Os fluxos públicos não expõem busca ou leitura de cadastros existentes. Os demais contratos constam em [docs/api-contracts.md](docs/api-contracts.md).
 
-`POST /api/v1/auth/password-reset/request` responde sem revelar se a conta existe. O envio é simulado em Desenvolvimento. `POST /api/v1/auth/password-reset/confirm` consome um token temporário de uso único e revoga sessões anteriores.
+`POST /api/v1/auth/password-reset/request` responde sem revelar se a conta existe. `POST /api/v1/auth/password-reset/confirm` consome um token temporário de uso único e revoga sessões anteriores. A entrega usa Gmail SMTP por OAuth2, com variáveis exclusivas do MEDFICHA. Em Desenvolvimento, remetente e destinatário são limitados à caixa de teste autorizada. Valores de exemplo não ativam o envio.
+
+Contas provisionais expiram após 24 horas, armazenam somente hash da senha e exigem troca antes de qualquer leitura operacional. O primeiro login comprova acesso ao endereço de e-mail. Uma conta existente não é associada a um novo cadastro de cliente sem confirmação adicional.
 
 ## Desenvolvimento local
 
@@ -64,3 +68,4 @@ Voz, WhatsApp e provedores externos não foram ativados. O envio de links por Wh
 ## Licença
 
 A licença precisa ser confirmada pelo proprietário. Ainda não há arquivo de licença.
+

@@ -4,22 +4,31 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.accounts import (
+    TEMPORARY_PASSWORD_TTL,
+    generate_temporary_password,
+    send_temporary_access_email,
+)
 from app.database import get_db
 from app.dependencies import Identity, get_identity, require_clinic_role
 from app.models import (
     Anamnesis,
     Appointment,
     AuditEvent,
+    AuthSession,
     Client,
+    ClientAccount,
     Clinic,
     ClinicMembership,
     Professional,
     QuestionnaireVersion,
+    User,
     WorkDay,
+    utc_now,
 )
 from app.schemas import (
     AnamnesisDetail,
@@ -33,6 +42,7 @@ from app.schemas import (
     WorkDayPayload,
     WorkDayResponse,
 )
+from app.security import hash_password
 
 router = APIRouter(prefix="/api/v1/clinics/{clinic_id}", tags=["clinic operations"])
 STAFF_ROLES = ("owner", "admin", "attendant", "professional")
@@ -174,20 +184,85 @@ def create_client(
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
     _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
-) -> Client:
+) -> ClientResponse:
     value = Client(clinic_id=clinic_id, **payload.model_dump())
     db.add(value)
     try:
         db.flush()
+        existing_user = db.scalar(
+            select(User).where(User.email == payload.email).with_for_update()
+        )
+        temporary_password: str | None = None
+        delivery_status = "pending"
+        if existing_user is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Este e-mail já pertence a uma conta. A vinculação exige confirmação do titular.",
+            )
+        else:
+            temporary_password = generate_temporary_password()
+            account_user = User(
+                email=payload.email,
+                full_name=payload.full_name,
+                password_hash=hash_password(temporary_password),
+                is_active=True,
+                must_change_password=True,
+                temporary_password_expires_at=utc_now() + TEMPORARY_PASSWORD_TTL,
+            )
+            db.add(account_user)
+            db.flush()
+        account = ClientAccount(
+            clinic_id=clinic_id,
+            client_id=value.id,
+            user_id=account_user.id,
+            credential_delivery_status=delivery_status,
+            email_verified_at=None,
+        )
+        db.add(account)
+        db.flush()
         _audit(db, clinic_id, identity, "client.created", "client", value.id)
+        _audit(
+            db,
+            clinic_id,
+            identity,
+            "client.account_created",
+            "client_account",
+            account.id,
+            {"delivery_status": delivery_status},
+        )
         db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
     except IntegrityError as exc:
         db.rollback()
         if _integrity_conflict(exc):
             raise HTTPException(status_code=409, detail="Cadastro incompatível com um registro existente.") from exc
         raise
+    if temporary_password is not None:
+        delivered = send_temporary_access_email(
+            payload.email,
+            temporary_password,
+            account_type="individual de cliente",
+        )
+        account.credential_delivery_status = "sent" if delivered else "failed"
+        account.credential_sent_at = utc_now() if delivered else None
+        _audit(
+            db,
+            clinic_id,
+            identity,
+            "client.account_credential_delivery",
+            "client_account",
+            account.id,
+            {"status": account.credential_delivery_status},
+        )
+        db.commit()
     db.refresh(value)
-    return value
+    return {
+        **ClientResponse.model_validate(value).model_dump(mode="json"),
+        "account_delivery_status": account.credential_delivery_status,
+        "account_link_status": "linked",
+    }
 
 
 @router.put("/clients/{client_id}", response_model=ClientResponse)
@@ -198,11 +273,72 @@ def update_client(
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
     _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
-) -> Client:
+) -> ClientResponse:
     value = _client_or_404(db, clinic_id, client_id)
+    account = db.scalar(
+        select(ClientAccount).where(
+            ClientAccount.clinic_id == clinic_id,
+            ClientAccount.client_id == client_id,
+        )
+    )
+    linked_user = db.get(User, account.user_id) if account else None
+    if linked_user is not None and payload.email != linked_user.email:
+        raise HTTPException(
+            status_code=409,
+            detail="O e-mail de acesso só pode ser alterado após confirmação pelo novo endereço.",
+        )
+    was_active = value.is_active
     for key, field_value in payload.model_dump().items():
         setattr(value, key, field_value)
+    temporary_password: str | None = None
+    account_delivery_status = account.credential_delivery_status if account else None
+    account_link_status = "linked" if account else "not_provisioned"
     try:
+        if linked_user is not None:
+            linked_user.full_name = payload.full_name
+        elif account is None:
+            existing_user = db.scalar(
+                select(User).where(User.email == payload.email).with_for_update()
+            )
+            if existing_user is None:
+                temporary_password = generate_temporary_password()
+                account_user = User(
+                    email=payload.email,
+                    full_name=payload.full_name,
+                    password_hash=hash_password(temporary_password),
+                    is_active=True,
+                    must_change_password=True,
+                    temporary_password_expires_at=utc_now() + TEMPORARY_PASSWORD_TTL,
+                )
+                db.add(account_user)
+                db.flush()
+                account = ClientAccount(
+                    clinic_id=clinic_id,
+                    client_id=value.id,
+                    user_id=account_user.id,
+                    credential_delivery_status="pending",
+                )
+                db.add(account)
+                db.flush()
+                account_delivery_status = account.credential_delivery_status
+                account_link_status = "linked"
+                _audit(
+                    db,
+                    clinic_id,
+                    identity,
+                    "client.account_created",
+                    "client_account",
+                    account.id,
+                    {"delivery_status": account_delivery_status},
+                )
+            else:
+                account_link_status = "confirmation_required"
+        if was_active and not value.is_active and linked_user is not None:
+            db.execute(
+                update(AuthSession)
+                .where(AuthSession.user_id == linked_user.id, AuthSession.revoked_at.is_(None))
+                .values(revoked_at=utc_now())
+            )
         _audit(db, clinic_id, identity, "client.updated", "client", value.id)
         db.commit()
     except IntegrityError as exc:
@@ -210,8 +346,31 @@ def update_client(
         if _integrity_conflict(exc):
             raise HTTPException(status_code=409, detail="Cadastro incompatível com um registro existente.") from exc
         raise
+    if temporary_password is not None and account is not None:
+        delivered = send_temporary_access_email(
+            payload.email,
+            temporary_password,
+            account_type="individual de cliente",
+        )
+        account.credential_delivery_status = "sent" if delivered else "failed"
+        account.credential_sent_at = utc_now() if delivered else None
+        account_delivery_status = account.credential_delivery_status
+        _audit(
+            db,
+            clinic_id,
+            identity,
+            "client.account_credential_delivery",
+            "client_account",
+            account.id,
+            {"status": account_delivery_status},
+        )
+        db.commit()
     db.refresh(value)
-    return value
+    return {
+        **ClientResponse.model_validate(value).model_dump(mode="json"),
+        "account_delivery_status": account_delivery_status,
+        "account_link_status": account_link_status,
+    }
 
 
 @router.delete("/clients/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -225,6 +384,18 @@ def deactivate_client(
     value = _client_or_404(db, clinic_id, client_id)
     if value.is_active:
         value.is_active = False
+        account = db.scalar(
+            select(ClientAccount).where(
+                ClientAccount.clinic_id == clinic_id,
+                ClientAccount.client_id == client_id,
+            )
+        )
+        if account is not None:
+            db.execute(
+                update(AuthSession)
+                .where(AuthSession.user_id == account.user_id, AuthSession.revoked_at.is_(None))
+                .values(revoked_at=utc_now())
+            )
         _audit(db, clinic_id, identity, "client.deactivated", "client", value.id)
         db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -578,3 +749,4 @@ def read_anamnesis(
         questionnaire_schema=questionnaire.schema_json,
         answers=item.answers_json,
     )
+

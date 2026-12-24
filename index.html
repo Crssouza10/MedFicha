@@ -260,6 +260,10 @@
   .form-campo input,.form-campo select{padding:12px 14px;border:2px solid #cbd5e1;border-radius:10px;font-size:.98rem;font-weight:600;background:#fff;width:100%}
   .form-campo.com-erro input,.form-campo.com-erro select{border-color:var(--vermelho);box-shadow:0 0 0 3px rgba(220,38,38,.1)}
   .client-field-error{display:block;color:#b91c1c;font-size:.82rem;font-weight:700;margin-top:4px}
+  .auth-field-error{display:block;color:#b91c1c;font-size:.84rem;font-weight:700;margin-top:4px;min-height:1.1em}
+  .client-portal-section{margin:8px 0 20px}.client-portal-section h3{color:var(--azul-escuro);margin:0 0 10px}
+  .consulta-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #dbe3ee;border-radius:10px;margin:8px 0;flex-wrap:wrap}
+  .consulta-item span{color:var(--cinza)}
   .client-form-errors{margin:12px 0;padding:12px 14px;border:1px solid #fecaca;border-radius:12px;background:#fef2f2;color:#991b1b}
   .client-form-errors[hidden]{display:none}.client-form-errors ul{margin:6px 0 0 20px}
   .client-incomplete{display:inline-block;margin:4px 0 0;color:#9a3412;font-size:.78rem;font-weight:700}
@@ -477,8 +481,8 @@
         <div class="num">3</div>
         <div class="icone">📅</div>
         <h3>Agenda do Cliente</h3>
-        <p>Consulta da ficha anamnese pronta e marcação de consulta.</p>
-        <ul><li>Ficha preenchida</li><li>Escolha de profissional</li><li>Horários por expediente</li></ul>
+        <p>Área individual do Cliente (Nível 3), com acesso somente aos próprios registros.</p>
+        <ul><li>Cadastro e agendamentos próprios</li><li>Fichas confirmadas da própria conta</li></ul>
         <span class="status lock">🔒 REQUER LOGIN</span>
         <button class="btn-modulo desativo" data-modal="agenda-cliente">🔐 Acessar após Login</button>
       </div>
@@ -521,10 +525,10 @@
         <div class="num">7</div>
         <div class="icone">👥</div>
         <h3>Controle de Colaboradores</h3>
-        <p>Equipe, escalas e permissões.</p>
-        <ul><li>⏳ Aguardando legislação 5x2</li></ul>
-        <span class="status aguardar">⏳ AGUARDAR</span>
-        <button class="btn-modulo desativo" disabled>Em desenvolvimento</button>
+        <p>Cadastro, pesquisa, perfis e controle de acesso da clínica.</p>
+        <ul><li>Inativar e reativar colaboradores</li><li>Auditoria e escopo por clínica</li></ul>
+        <span class="status lock">🔒 REQUER ACESSO</span>
+        <button class="btn-modulo desativo" data-modal="colaboradores">🔐 Acessar após Login</button>
       </div>
 
     </div>
@@ -541,8 +545,8 @@
     <div class="modal-body">
       <div class="login-box">
         <div class="avatar">🧑‍💼</div>
-        <div class="login-campo"><label>✉️ E-mail</label><input type="email" id="loginUser" autocomplete="username" placeholder="seu@email.com"></div>
-        <div class="login-campo"><label>🔑 Senha</label><div class="senha-campo"><input type="password" id="loginPass" placeholder="Digite sua senha" autocomplete="current-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('loginPass',this)">👁</button></div></div>
+        <div class="login-campo"><label for="loginUser">✉️ E-mail *</label><input type="email" id="loginUser" autocomplete="username" placeholder="seu@email.com" required aria-required="true"><small class="auth-field-error" id="loginUserError"></small></div>
+        <div class="login-campo"><label for="loginPass">🔑 Senha *</label><div class="senha-campo"><input type="password" id="loginPass" placeholder="Digite sua senha" autocomplete="current-password" required aria-required="true"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('loginPass',this)">👁</button></div><small class="auth-field-error" id="loginPassError"></small></div>
         <button class="btn btn-primary" style="width:100%;padding:15px" onclick="fazerLogin()">Entrar no Sistema</button>
         <button type="button" class="btn-cancelar" style="width:100%;margin-top:10px" onclick="abrirRecuperacaoSenha()">Esqueci minha senha</button>
         <div class="login-hint" id="loginError" role="status">
@@ -557,9 +561,9 @@
   <div class="modal" style="max-width:520px">
     <div class="modal-header"><div><h2>🔐 Recuperar acesso</h2><p>Informe o e-mail da conta</p></div><button class="fechar" onclick="fecharModal('password-reset-request')">✕</button></div>
     <div class="modal-body"><form onsubmit="solicitarRedefinicaoSenha(event)">
-      <div class="form-campo"><label for="resetEmail">E-mail da conta</label><input type="email" id="resetEmail" required maxlength="320" autocomplete="email"></div>
+      <div class="form-campo"><label for="resetEmail">E-mail da conta *</label><input type="email" id="resetEmail" required aria-required="true" maxlength="320" autocomplete="email"><small class="auth-field-error" id="resetEmailError"></small></div>
       <p id="resetRequestMessage" class="hint" role="status"></p>
-      <p class="hint">O envio de e-mail está simulado em Desenvolvimento. Nenhum provedor externo está ativo.</p>
+      <p class="hint">Se a conta estiver apta, as instruções serão enviadas para o e-mail cadastrado.</p>
       <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Solicitar link</button><button type="button" class="btn-cancelar" onclick="fecharModal('password-reset-request')">Fechar</button></div>
     </form></div>
   </div>
@@ -572,6 +576,19 @@
       <div class="form-campo"><label for="resetNewPassword">Nova senha</label><div class="senha-campo"><input type="password" id="resetNewPassword" required minlength="12" maxlength="1024" autocomplete="new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('resetNewPassword',this)">👁</button></div></div>
       <div class="form-campo"><label for="resetConfirmPassword">Confirme a nova senha</label><div class="senha-campo"><input type="password" id="resetConfirmPassword" required minlength="12" maxlength="1024" autocomplete="new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('resetConfirmPassword',this)">👁</button></div></div>
       <p id="resetConfirmMessage" class="hint" role="status"></p>
+      <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Atualizar senha</button></div>
+    </form></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-password-change">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><div><h2>🔐 Troque sua senha</h2><p>A senha provisória precisa ser alterada antes do acesso</p></div></div>
+    <div class="modal-body"><form onsubmit="alterarSenhaProvisoria(event)">
+      <div class="form-campo"><label for="changeCurrentPassword">Senha provisória *</label><div class="senha-campo"><input type="password" id="changeCurrentPassword" required autocomplete="current-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('changeCurrentPassword',this)">👁</button></div><small class="auth-field-error" id="changeCurrentPasswordError"></small></div>
+      <div class="form-campo"><label for="changeNewPassword">Nova senha (mínimo 12 caracteres) *</label><div class="senha-campo"><input type="password" id="changeNewPassword" required minlength="12" maxlength="1024" autocomplete="new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('changeNewPassword',this)">👁</button></div><small class="auth-field-error" id="changeNewPasswordError"></small></div>
+      <div class="form-campo"><label for="changeConfirmPassword">Confirme a nova senha *</label><div class="senha-campo"><input type="password" id="changeConfirmPassword" required minlength="12" maxlength="1024" autocomplete="new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('changeConfirmPassword',this)">👁</button></div><small class="auth-field-error" id="changeConfirmPasswordError"></small></div>
+      <p id="changePasswordMessage" class="hint" role="status"></p>
       <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Atualizar senha</button></div>
     </form></div>
   </div>
@@ -862,20 +879,40 @@
       </div>
       <div class="conteudo-aba ativo" id="agenda-cliente-ficha">
         <div class="agenda-box"><h3>📋 Ficha de Anamnese</h3>
-          <div class="vazio-msg">A área de cliente não está habilitada nesta etapa.</div></div>
+          <div id="clientPortalProfile" class="vazio-msg">Carregando cadastro...</div>
+          <h4 style="color:var(--azul-escuro);margin:18px 0 10px">Fichas confirmadas</h4>
+          <div id="clientPortalAnamneses" class="vazio-msg">Carregando fichas...</div>
+          <div id="clientPortalAnamnesisDetail"></div>
+        </div>
       </div>
       <div class="conteudo-aba" id="agenda-cliente-marcar">
         <div class="agenda-box"><h3>📅 Marcar Consulta</h3>
-          <div class="agenda-grid">
-            <div class="agenda-coluna"><h4>👨‍⚕️ Profissional</h4><div id="listaProfAgenda"></div></div>
-            <div class="agenda-coluna"><h4>🕐 Horários</h4>
-              <div class="info-exp" id="infoExpediente"></div>
-              <p style="color:var(--cinza);font-size:.9rem;margin-bottom:8px" id="profSelecionado">Selecione um profissional</p>
-              <div class="horarios" id="horariosDisp"><div style="color:var(--cinza);font-size:.9rem">👆 Aguardando…</div></div></div>
-          </div>
-          <button class="btn btn-primary" style="margin-top:18px;width:100%;padding:15px" onclick="confirmarAgendamento()">✅ Confirmar</button>
+          <div id="clientPortalAppointments" class="vazio-msg">Carregando agendamentos...</div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- CONTROLE DE COLABORADORES -->
+<div class="modal-overlay" id="modal-colaboradores">
+  <div class="modal" style="max-width:920px">
+    <div class="modal-header"><div><h2>👥 Controle de Colaboradores</h2><p>Equipe vinculada à clínica selecionada</p></div><button class="fechar" onclick="fecharModal('colaboradores')">✕</button></div>
+    <div class="modal-body">
+      <form id="collaboratorForm" class="form-prof azul ativo" onsubmit="salvarColaborador(event)">
+        <h3 id="collaboratorFormTitle">Cadastrar colaborador</h3>
+        <input type="hidden" id="collaboratorUserId">
+        <div class="form-grid">
+          <div class="form-campo"><label for="collaboratorName">Nome completo *</label><input id="collaboratorName" required maxlength="160"></div>
+          <div class="form-campo"><label for="collaboratorEmail">E-mail *</label><input type="email" id="collaboratorEmail" required maxlength="320"></div>
+          <div class="form-campo"><label for="collaboratorRole">Perfil *</label><select id="collaboratorRole" required><option value="attendant">Atendente</option><option value="professional">Profissional</option><option value="admin">Master Admin</option><option value="owner">Master Owner</option></select></div>
+        </div>
+        <p class="hint">Somente Master Owner pode conceder ou alterar perfis Master. Para nova conta, a credencial provisória é enviada ao e-mail quando habilitado em Desenvolvimento.</p>
+        <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Salvar colaborador</button><button type="button" class="btn-cancelar" onclick="limparFormularioColaborador()">Limpar</button></div>
+      </form>
+      <div class="client-search"><label for="collaboratorSearch">Pesquisar por nome ou e-mail</label><div><input type="search" id="collaboratorSearch" maxlength="160" placeholder="Digite um nome ou e-mail"><button type="button" class="btn-novo azul" onclick="pesquisarColaboradores()">Pesquisar</button><button type="button" class="btn-cancelar" onclick="limparPesquisaColaboradores()">Limpar</button></div></div>
+      <div id="collaboratorStatus" class="hint" role="status"></div>
+      <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Credencial</th><th>Status</th><th>Ações</th></tr></thead><tbody id="collaboratorRows"></tbody></table></div>
     </div>
   </div>
 </div>
@@ -1171,3 +1208,4 @@
 <script src="frontend.js"></script>
 </body>
 </html>
+

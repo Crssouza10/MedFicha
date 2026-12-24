@@ -14,12 +14,37 @@ class Settings(BaseSettings):
         alias="CORS_ORIGINS",
     )
     session_ttl_minutes: int = Field(default=30, ge=5, le=1440, alias="SESSION_TTL_MINUTES")
+    smtp_username: str = Field(default="", alias="SMTP_USERNAME")
+    gmail_client_id: str = Field(default="", alias="GMAIL_CLIENT_ID")
+    gmail_client_secret: str = Field(default="", alias="GMAIL_CLIENT_SECRET")
+    gmail_refresh_token: str = Field(default="", alias="GMAIL_REFRESH_TOKEN")
+    email_test_recipient: str = Field(default="", alias="MEDFICHA_EMAIL_TEST_RECIPIENT")
+    public_app_url: str = Field(default="", alias="PUBLIC_APP_URL")
 
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
+    @property
+    def gmail_delivery_configured(self) -> bool:
+        values = (
+            self.smtp_username,
+            self.gmail_client_id,
+            self.gmail_client_secret,
+            self.gmail_refresh_token,
+            self.email_test_recipient,
+            self.public_app_url,
+        )
+        if not all(value.strip() for value in values):
+            return False
+        placeholders = ("seu_", "your_", "replace_", "placeholder")
+        return not any(
+            value.strip().lower().startswith(placeholders)
+            for value in values[1:4]
+        )
+
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+

@@ -9,11 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import Identity, get_identity, require_clinic_role
+from app.email_service import send_transactional_email
 from app.models import (
     Anamnesis,
     AuditEvent,
     AuthSession,
     Client,
+    ClientAccount,
     Clinic,
     ClinicMembership,
     PasswordResetToken,
@@ -41,14 +43,28 @@ router = APIRouter(prefix="/api/v1", tags=["clinic data"])
 STAFF_ROLES = ("owner", "admin", "attendant")
 PASSWORD_RESET_TTL = timedelta(minutes=20)
 PASSWORD_RESET_MESSAGE = (
-    "Se o e-mail estiver vinculado a uma conta ativa, as instruções serão enviadas. "
-    "O envio permanece simulado em Desenvolvimento."
+    "Se o e-mail estiver vinculado a uma conta ativa, as instruções serão enviadas."
 )
 
 
-def send_password_reset_email(email: str, token: str) -> None:
-    """Development delivery seam; tests inject a simulated mailbox, no provider is active."""
-    del email, token
+def send_password_reset_email(email: str, token: str) -> bool:
+    """Send a password reset link without including account or clinical details."""
+    from app.config import get_settings
+
+    base_url = get_settings().public_app_url.rstrip("/")
+    if not base_url:
+        return False
+    body = (
+        "Foi solicitada a redefinição de senha da sua conta MEDFICHA.\n\n"
+        f"Use este link temporário e individual: {base_url}/#password-reset={token}\n\n"
+        "O link expira em 20 minutos e pode ser utilizado uma única vez. "
+        "Se você não solicitou a redefinição, ignore esta mensagem."
+    )
+    return send_transactional_email(
+        email,
+        "Redefinição de senha MEDFICHA",
+        body,
+    )
 
 
 @router.post("/auth/password-reset/request", response_model=PasswordResetResponse)
@@ -78,15 +94,16 @@ def request_password_reset(
         for item in previous:
             item.revoked_at = now
         raw_token = secrets.token_urlsafe(32)
-        db.add(
-            PasswordResetToken(
+        reset_access = PasswordResetToken(
                 user_id=user.id,
                 token_hash=hash_token(raw_token),
                 expires_at=now + PASSWORD_RESET_TTL,
             )
-        )
+        db.add(reset_access)
         db.commit()
-        send_password_reset_email(user.email, raw_token)
+        if send_password_reset_email(user.email, raw_token) is False:
+            reset_access.revoked_at = utc_now()
+            db.commit()
     return PasswordResetResponse(message=PASSWORD_RESET_MESSAGE)
 
 
@@ -119,7 +136,17 @@ def confirm_password_reset(
     if user is None or not user.is_active:
         raise HTTPException(status_code=400, detail="Link inválido ou expirado.")
     user.password_hash = hash_password(payload.new_password)
+    user.must_change_password = False
+    user.temporary_password_expires_at = None
     access.used_at = now
+    for account in db.scalars(
+        select(ClientAccount).where(ClientAccount.user_id == user.id)
+    ):
+        account.email_verified_at = now
+    for membership in db.scalars(
+        select(ClinicMembership).where(ClinicMembership.user_id == user.id)
+    ):
+        membership.email_verified_at = now
     db.execute(
         update(AuthSession)
         .where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
@@ -451,3 +478,4 @@ def confirm_intake(
         status=context.anamnesis.status,
         confirmed_at=now,
     )
+

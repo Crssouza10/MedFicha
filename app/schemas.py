@@ -45,6 +45,11 @@ class PasswordResetConfirmRequest(BaseModel):
     new_password: str = Field(min_length=12, max_length=1024)
 
 
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=12, max_length=1024)
+
+
 class PasswordResetResponse(BaseModel):
     message: str
 
@@ -53,6 +58,7 @@ class UserResponse(BaseModel):
     id: uuid.UUID
     email: str
     full_name: str
+    must_change_password: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -62,6 +68,7 @@ class LoginResponse(BaseModel):
     token_type: str = "bearer"
     expires_at: datetime
     user: UserResponse
+    must_change_password: bool = False
 
 
 class ClientSummary(BaseModel):
@@ -112,6 +119,82 @@ class ClinicMembershipResponse(BaseModel):
     clinic_name: str
     timezone_name: str
     role: str
+
+
+class CollaboratorPayload(BaseModel):
+    full_name: str = Field(min_length=1, max_length=160)
+    email: str = Field(min_length=3, max_length=320)
+    role: str
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_full_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Nome completo é obrigatório.")
+        return normalized
+
+    @field_validator("email")
+    @classmethod
+    def normalize_collaborator_email(cls, value: str) -> str:
+        normalized = normalize_email(value)
+        if normalized is None:
+            raise ValueError("Informe um e-mail válido.")
+        return normalized
+
+    @field_validator("role")
+    @classmethod
+    def validate_role(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"owner", "admin", "attendant", "professional"}:
+            raise ValueError("Perfil de acesso inválido.")
+        return normalized
+
+
+class CollaboratorResponse(BaseModel):
+    user_id: uuid.UUID
+    full_name: str
+    email: str
+    role: str
+    is_active: bool
+    credential_delivery_status: str | None = None
+    created_at: datetime
+
+
+class ClientPortalProfile(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    phone: str | None
+    email: str | None
+    address: str | None
+    postal_code: str | None
+    city: str | None
+    cpf: str | None
+    birth_date: date | None
+    gender: str | None
+
+
+class ClientPortalAppointment(BaseModel):
+    id: uuid.UUID
+    appointment_type: str
+    starts_at: datetime
+    ends_at: datetime
+    status: str
+    professional_name: str
+
+
+class ClientPortalAnamnesisSummary(BaseModel):
+    id: uuid.UUID
+    status: str
+    questionnaire_version: int
+    created_at: datetime
+    confirmed_at: datetime | None
+
+
+class ClientPortalAnamnesisDetail(ClientPortalAnamnesisSummary):
+    title: str
+    questionnaire_schema: dict[str, Any]
+    answers: dict[str, Any]
 
 
 class ClientPayload(BaseModel):
@@ -203,6 +286,8 @@ class ClientResponse(BaseModel):
     birth_date: date | None
     gender: str | None
     is_active: bool
+    account_delivery_status: str | None = None
+    account_link_status: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -386,4 +471,5 @@ class AnamnesisSummary(BaseModel):
 class AnamnesisDetail(AnamnesisSummary):
     questionnaire_schema: dict[str, Any]
     answers: dict[str, Any]
+
 
