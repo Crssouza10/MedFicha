@@ -6,6 +6,7 @@
 - Escopo aceito: exclusivamente `https://www.googleapis.com/auth/gmail.send`; se o token renovado declarar escopos diferentes ou adicionais, o envio é bloqueado.
 - Transporte: `POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send` com uma mensagem MIME em Base64 URL-safe.
 - Remetente institucional e destinatário autorizado em Desenvolvimento vêm exclusivamente das variáveis protegidas do Railway.
+- O Preview protegido usa uma origem CORS dedicada (`CORS_PREVIEW_ORIGIN`) para preservar a lista já configurada no serviço e evitar depender do alias customizado sem SSO.
 - Mensagens para logins sintéticos (`@example.test`, `@medficha.test`) são redirecionadas para o destinatário de teste. Endereços não sintéticos diferentes do destinatário aprovado são recusados.
 - Somente o endpoint de envio do Gmail é chamado. A implementação não consulta caixa postal, lista mensagens ou apaga e-mails.
 
@@ -19,6 +20,7 @@ O refresh token só existe no serviço `medficha-api` do ambiente Desenvolviment
 
 - Renovação OAuth simulada com `refresh_token` grant e validação do escopo exato.
 - Requisição exclusiva ao endpoint `users.messages.send`; nenhum transporte SMTP ou endpoint de leitura.
+- Configuração CORS cobre as origens existentes e adiciona a origem do Preview protegido sem substituir a lista anterior.
 - Remetente institucional diferente do destinatário, com `To` encaminhado somente para a caixa aprovada.
 - Recusa de escopo extra, ausência de destinatário autorizado e endereço externo não sintético.
 - Conteúdo da senha provisória inclui o login sintético, o link do Preview e a senha aleatória de 12 dígitos.
