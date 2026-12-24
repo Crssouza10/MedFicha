@@ -25,6 +25,22 @@ def schedule(weekday=0, start="08:00", end="17:00"):
     }
 
 
+def complete_client_payload(**overrides):
+    payload = {
+        "full_name": "Cliente Sintético de Teste",
+        "phone": "+55(11)98888-1111",
+        "email": "cliente.sintetico@example.test",
+        "address": "Rua Sintética, 100",
+        "postal_code": "01000-000",
+        "city": "Cidade Sintética",
+        "cpf": "123.456.789-09",
+        "birth_date": "1990-03-14",
+        "gender": None,
+    }
+    payload.update(overrides)
+    return payload
+
+
 def test_memberships_and_client_crud_are_tenant_scoped(api_client, db_session):
     clinic, owner = create_member(db_session, email="client-owner@example.test")
     other_clinic, _ = create_member(db_session, email="other-owner@example.test")
@@ -39,7 +55,7 @@ def test_memberships_and_client_crud_are_tenant_scoped(api_client, db_session):
     created = api_client.post(
         f"/api/v1/clinics/{clinic.id}/clients",
         headers=headers,
-        json={"full_name": "Cliente de teste", "gender": "Não informado", "birth_date": "1990-03-14"},
+        json=complete_client_payload(full_name="Cliente de teste", gender="Não informado"),
     )
     assert created.status_code == 201
     client_id = created.json()["id"]
@@ -47,13 +63,13 @@ def test_memberships_and_client_crud_are_tenant_scoped(api_client, db_session):
     assert api_client.put(
         f"/api/v1/clinics/{other_clinic.id}/clients/{client_id}",
         headers=headers,
-        json={"full_name": "Acesso fora do tenant"},
+        json=complete_client_payload(full_name="Acesso fora do tenant"),
     ).status_code == 404
 
     updated = api_client.put(
         f"/api/v1/clinics/{clinic.id}/clients/{client_id}",
         headers=headers,
-        json={"full_name": "Cliente atualizado"},
+        json=complete_client_payload(full_name="Cliente atualizado"),
     )
     assert updated.status_code == 200
     assert updated.json()["full_name"] == "Cliente atualizado"
@@ -79,6 +95,7 @@ def test_client_contact_formats_are_normalized_and_searchable(api_client, db_ses
             "postal_code": "01000000",
             "address": "Rua Sintética, 100",
             "city": "Cidade Sintética",
+            "birth_date": "1990-03-14",
         },
     )
     assert created.status_code == 201
@@ -97,9 +114,60 @@ def test_client_contact_formats_are_normalized_and_searchable(api_client, db_ses
     invalid = api_client.post(
         f"/api/v1/clinics/{clinic.id}/clients",
         headers=headers,
-        json={"full_name": "Contato inválido", "phone": "119999"},
+        json=complete_client_payload(full_name="Contato inválido", phone="119999"),
     )
     assert invalid.status_code == 422
+
+
+def test_client_api_requires_personal_profile_on_create_and_update(api_client, db_session):
+    clinic, owner = create_member(db_session, email="required-client-owner@example.test")
+    headers = auth_headers(api_client, owner)
+    path = f"/api/v1/clinics/{clinic.id}/clients"
+
+    missing_create = api_client.post(path, headers=headers, json={"full_name": "Cliente Sintético Incompleto"})
+    assert missing_create.status_code == 422
+    missing_fields = {tuple(item["loc"][-1:]) for item in missing_create.json()["detail"]}
+    assert missing_fields >= {("phone",), ("email",), ("address",), ("postal_code",), ("city",), ("cpf",), ("birth_date",)}
+
+    created = api_client.post(path, headers=headers, json=complete_client_payload(full_name="Cliente Sintético Atualizável"))
+    assert created.status_code == 201
+    client_id = created.json()["id"]
+
+    missing_update = api_client.put(
+        f"{path}/{client_id}", headers=headers, json={"full_name": "Cliente Sintético Atualizável"}
+    )
+    assert missing_update.status_code == 422
+
+    blank_update = api_client.put(
+        f"{path}/{client_id}", headers=headers, json=complete_client_payload(phone="  ")
+    )
+    assert blank_update.status_code == 422
+    assert any(item["loc"][-1] == "phone" for item in blank_update.json()["detail"])
+
+    unchanged = api_client.get(f"{path}?search=Atualizável", headers=headers).json()[0]
+    assert unchanged["phone"] == "+55(11)98888-1111"
+    assert unchanged["profile_complete"] is True
+    assert unchanged["missing_required_fields"] == []
+
+
+def test_legacy_incomplete_client_is_flagged_without_changing_its_values(api_client, db_session):
+    clinic, owner = create_member(db_session, email="legacy-client-owner@example.test")
+    headers = auth_headers(api_client, owner)
+    legacy = Client(clinic_id=clinic.id, full_name="Cliente Sintético Legado")
+    db_session.add(legacy)
+    db_session.commit()
+
+    response = api_client.get(
+        f"/api/v1/clinics/{clinic.id}/clients?search=Legado", headers=headers
+    )
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    profile = response.json()[0]
+    assert profile["profile_complete"] is False
+    assert set(profile["missing_required_fields"]) == {
+        "phone", "email", "address", "postal_code", "city", "cpf", "birth_date"
+    }
+    assert legacy.phone is None and legacy.email is None
 
 
 def test_professional_schedule_and_role_permissions(api_client, db_session):
@@ -251,3 +319,4 @@ def test_attendant_can_list_anamnesis_status_and_read_authorized_answers(api_cli
     detail = api_client.get(f"/api/v1/clinics/{clinic.id}/anamneses/{item.id}", headers=headers)
     assert detail.status_code == 200
     assert detail.json()["answers"]["hiv"] is False
+

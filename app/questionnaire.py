@@ -4,18 +4,10 @@ from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.normalization import CLIENT_PROFILE_ANSWER_TO_FIELD
+
 PERSONAL_REQUIRED_IDS = frozenset(
-    {
-        "data_ficha",
-        "nome",
-        "endereco",
-        "telefone",
-        "email",
-        "cpf",
-        "cep",
-        "cidade",
-        "data_nascimento",
-    }
+    {"data_ficha", *CLIENT_PROFILE_ANSWER_TO_FIELD.keys()}
 )
 
 
@@ -264,3 +256,4 @@ def _is_valid_date(value: str) -> bool:
     except ValueError:
         return False
     return True
+

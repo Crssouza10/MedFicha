@@ -3,9 +3,16 @@ import uuid
 from datetime import date, datetime, time
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
-from app.normalization import normalize_cpf, normalize_email, normalize_phone_br, normalize_postal_code
+from app.normalization import (
+    CLIENT_PROFILE_ANSWER_TO_FIELD,
+    CLIENT_PROFILE_REQUIRED_FIELDS,
+    normalize_cpf,
+    normalize_email,
+    normalize_phone_br,
+    normalize_postal_code,
+)
 
 
 class LoginRequest(BaseModel):
@@ -109,25 +116,26 @@ class ClinicMembershipResponse(BaseModel):
 
 class ClientPayload(BaseModel):
     full_name: str = Field(min_length=1, max_length=160)
-    phone: str | None = Field(default=None, max_length=32)
-    email: str | None = Field(default=None, max_length=320)
-    address: str | None = Field(default=None, max_length=240)
-    postal_code: str | None = Field(default=None, max_length=16)
-    city: str | None = Field(default=None, max_length=120)
-    cpf: str | None = Field(default=None, max_length=14)
-    birth_date: date | None = None
+    phone: str = Field(min_length=1, max_length=32)
+    email: str = Field(min_length=1, max_length=320)
+    address: str = Field(min_length=1, max_length=240)
+    postal_code: str = Field(min_length=1, max_length=16)
+    city: str = Field(min_length=1, max_length=120)
+    cpf: str = Field(min_length=1, max_length=14)
+    birth_date: date
     gender: str | None = Field(default=None, max_length=40)
     is_active: bool = True
 
-    @field_validator("full_name")
+    @field_validator("full_name", "address", "city")
     @classmethod
-    def normalize_full_name(cls, value: str) -> str:
+    def normalize_required_text(cls, value: str, info) -> str:
         value = value.strip()
         if not value:
-            raise ValueError("Nome completo é obrigatório.")
+            labels = {"full_name": "Nome completo", "address": "Endereço", "city": "Cidade"}
+            raise ValueError(f"{labels[info.field_name]} é obrigatório.")
         return value
 
-    @field_validator("phone", "email", "address", "postal_code", "city", "cpf", "gender")
+    @field_validator("gender")
     @classmethod
     def normalize_optional_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -137,23 +145,50 @@ class ClientPayload(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def validate_client_email(cls, value: str | None) -> str | None:
-        return normalize_email(value)
+    def validate_client_email(cls, value: str) -> str:
+        normalized = normalize_email(value)
+        if normalized is None:
+            raise ValueError("E-mail é obrigatório.")
+        return normalized
 
     @field_validator("phone")
     @classmethod
-    def validate_client_phone(cls, value: str | None) -> str | None:
-        return normalize_phone_br(value)
+    def validate_client_phone(cls, value: str) -> str:
+        normalized = normalize_phone_br(value)
+        if normalized is None:
+            raise ValueError("Telefone é obrigatório.")
+        return normalized
 
     @field_validator("cpf")
     @classmethod
-    def validate_client_cpf(cls, value: str | None) -> str | None:
-        return normalize_cpf(value)
+    def validate_client_cpf(cls, value: str) -> str:
+        normalized = normalize_cpf(value)
+        if normalized is None:
+            raise ValueError("CPF é obrigatório.")
+        return normalized
 
     @field_validator("postal_code")
     @classmethod
-    def validate_client_postal_code(cls, value: str | None) -> str | None:
-        return normalize_postal_code(value)
+    def validate_client_postal_code(cls, value: str) -> str:
+        normalized = normalize_postal_code(value)
+        if normalized is None:
+            raise ValueError("CEP é obrigatório.")
+        return normalized
+
+    @field_validator("birth_date")
+    @classmethod
+    def validate_birth_date(cls, value: date) -> date:
+        if value > date.today():
+            raise ValueError("Data de nascimento não pode ser futura.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_required_profile(self):
+        missing = [field for field in CLIENT_PROFILE_REQUIRED_FIELDS if not getattr(self, field, None)]
+        if missing:
+            labels = {field: answer for answer, field in CLIENT_PROFILE_ANSWER_TO_FIELD.items()}
+            raise ValueError("Dados obrigatórios ausentes: " + ", ".join(labels[field] for field in missing))
+        return self
 
 
 class ClientResponse(BaseModel):
@@ -170,6 +205,26 @@ class ClientResponse(BaseModel):
     is_active: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def missing_required_fields(self) -> list[str]:
+        required = {
+            "full_name": self.full_name,
+            "phone": self.phone,
+            "email": self.email,
+            "address": self.address,
+            "postal_code": self.postal_code,
+            "city": self.city,
+            "cpf": self.cpf,
+            "birth_date": self.birth_date,
+        }
+        return [field for field, value in required.items() if value is None or isinstance(value, str) and not value.strip()]
+
+    @computed_field
+    @property
+    def profile_complete(self) -> bool:
+        return not self.missing_required_fields
 
 
 class WorkDayPayload(BaseModel):
@@ -331,3 +386,4 @@ class AnamnesisSummary(BaseModel):
 class AnamnesisDetail(AnamnesisSummary):
     questionnaire_schema: dict[str, Any]
     answers: dict[str, Any]
+

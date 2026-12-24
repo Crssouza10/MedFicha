@@ -1,5 +1,17 @@
 import re
 
+CLIENT_PROFILE_ANSWER_TO_FIELD = {
+    "nome": "full_name",
+    "endereco": "address",
+    "telefone": "phone",
+    "email": "email",
+    "cpf": "cpf",
+    "cep": "postal_code",
+    "cidade": "city",
+    "data_nascimento": "birth_date",
+}
+CLIENT_PROFILE_REQUIRED_FIELDS = frozenset(CLIENT_PROFILE_ANSWER_TO_FIELD.values())
+
 
 def _digits(value: str) -> str:
     return "".join(character for character in value if character.isdigit())
@@ -63,3 +75,4 @@ def normalize_email(value: str | None) -> str | None:
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
         raise ValueError("Informe um e-mail válido.")
     return normalized
+
