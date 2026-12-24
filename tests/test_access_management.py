@@ -273,7 +273,18 @@ def test_collaborator_management_role_boundaries_last_master_and_session_revocat
     last_master = api_client.post(
         f"{base}/{owner.id}/deactivate", headers=owner_headers
     )
-    assert last_master.status_code == 409
+    assert last_master.status_code == 200
+
+
+def test_last_master_cannot_be_deactivated(api_client, db_session):
+    clinic, owner = create_member(db_session, email="last-master@example.test")
+    owner_login = login(api_client, owner.email, "correct-horse-battery-staple")
+    owner_headers = {"Authorization": f"Bearer {owner_login['access_token']}"}
+    response = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/collaborators/{owner.id}/deactivate",
+        headers=owner_headers,
+    )
+    assert response.status_code == 409
 
 
 def test_client_account_reads_are_scoped_to_authenticated_user(api_client, db_session):

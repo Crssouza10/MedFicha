@@ -380,7 +380,18 @@ def client_profile(
     account, client = _client_account_or_404(db, clinic_id, identity)
     _audit(db, clinic_id, identity.user.id, "client.portal_profile_read", "client", client.id)
     db.commit()
-    return ClientPortalProfile.model_validate(client)
+    return ClientPortalProfile(
+        id=client.id,
+        full_name=client.full_name,
+        phone=client.phone,
+        email=client.email,
+        address=client.address,
+        postal_code=client.postal_code,
+        city=client.city,
+        cpf=client.cpf,
+        birth_date=client.birth_date,
+        gender=client.gender,
+    )
 
 
 @router.get("/client-portal/appointments", response_model=list[ClientPortalAppointment])

@@ -136,7 +136,7 @@ def test_login_recovery_and_collaborator_permissions_are_explicit():
     assert 'id="resetEmailError"' in html
     assert "E-mail é obrigatório." in script
     assert "Informe um e-mail válido." in script
-    assert '"collaboradores":["owner","admin"]' in script
+    assert 'colaboradores:["owner","admin"]' in script
     assert '"agenda-cliente":["client"]' in script
     assert "/collaborators" in script
     assert "/reactivate" in script and "/deactivate" in script
