@@ -1,3 +1,4 @@
+import argparse
 import os
 from datetime import time
 from uuid import UUID
@@ -31,6 +32,7 @@ def ensure_synthetic_records(
     admin_email: str,
     admin_name: str,
     admin_password: str,
+    rotate_admin_password: bool = False,
     attendant_email: str | None = None,
     attendant_name: str | None = None,
     attendant_password: str | None = None,
@@ -77,8 +79,9 @@ def ensure_synthetic_records(
         db.add(admin)
         db.flush()
     else:
-        password_changed = not verify_password(admin_password, admin.password_hash)
         email_changed = admin.email != normalized_email
+        apply_configured_password = rotate_admin_password or email_changed
+        password_changed = apply_configured_password and not verify_password(admin_password, admin.password_hash)
         existing_membership = db.scalar(
             select(ClinicMembership).where(
                 ClinicMembership.clinic_id == clinic.id,
@@ -92,8 +95,9 @@ def ensure_synthetic_records(
         admin.full_name = admin_name.strip()
         if password_changed:
             admin.password_hash = hash_password(admin_password)
-        admin.must_change_password = False
-        admin.temporary_password_expires_at = None
+        if apply_configured_password:
+            admin.must_change_password = False
+            admin.temporary_password_expires_at = None
         admin.is_active = True
         if email_changed or password_changed:
             now = utc_now()
@@ -272,6 +276,14 @@ def ensure_synthetic_records(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Provision synthetic records in Development.")
+    parser.add_argument(
+        "--rotate-admin-password",
+        action="store_true",
+        help="Explicitly rotate the existing synthetic administrator's password to the configured secret.",
+    )
+    args = parser.parse_args()
+
     settings = get_settings()
     if settings.app_env.strip().lower() != "development":
         raise SystemExit("Synthetic seed is allowed only when APP_ENV=development.")
@@ -314,6 +326,7 @@ def main() -> None:
             admin_email=values["MEDFICHA_DEV_ADMIN_EMAIL"],
             admin_name=values["MEDFICHA_DEV_ADMIN_NAME"].strip(),
             admin_password=values["MEDFICHA_DEV_ADMIN_PASSWORD"],
+            rotate_admin_password=args.rotate_admin_password,
             attendant_email=attendant_values["MEDFICHA_DEV_ATTENDANT_EMAIL"] or None,
             attendant_name=attendant_values["MEDFICHA_DEV_ATTENDANT_NAME"] or None,
             attendant_password=attendant_values["MEDFICHA_DEV_ATTENDANT_PASSWORD"] or None,

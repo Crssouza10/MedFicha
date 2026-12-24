@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
+from app import api as api_module
 from app.models import (
     AuthSession,
     Client,
@@ -57,7 +58,43 @@ def test_synthetic_development_seed_is_idempotent(db_session):
     ) == 1
 
 
-def test_synthetic_admin_password_is_refreshed_from_development_secret(db_session):
+def test_synthetic_admin_can_log_in_after_password_reset_and_redeploy(api_client, db_session, monkeypatch):
+    values = {
+        "clinic_name": "Clínica MEDFICHA Sintética",
+        "admin_email": "administrator@medficha.test",
+        "admin_name": "Admin Sintético",
+        "admin_password": "initial-synthetic-admin-password",
+    }
+    ensure_synthetic_records(db_session, **values)
+    delivered_tokens = []
+
+    def capture_reset_email(email, token):
+        assert email == values["admin_email"]
+        delivered_tokens.append(token)
+        return True
+
+    monkeypatch.setattr(api_module, "send_password_reset_email", capture_reset_email)
+    response = api_client.post("/api/v1/auth/password-reset/request", json={"email": values["admin_email"]})
+    assert response.status_code == 200
+    (token,) = delivered_tokens
+    new_password = "Nova-senha-sintética-2026!"
+    response = api_client.post(
+        "/api/v1/auth/password-reset/confirm", json={"token": token, "new_password": new_password}
+    )
+    assert response.status_code == 200
+
+    def login(password):
+        return api_client.post("/api/v1/auth/login", json={"email": values["admin_email"], "password": password})
+
+    assert login(new_password).status_code == 200
+    ensure_synthetic_records(db_session, **values)
+    response = login(new_password)
+    assert response.status_code == 200
+    assert response.json()["must_change_password"] is False
+    assert login(values["admin_password"]).status_code == 401
+
+
+def test_synthetic_admin_password_is_rotated_only_when_requested(db_session):
     values = {
         "clinic_name": "Clínica MEDFICHA Sintética",
         "admin_email": "hefesto.admin@example.test",
@@ -67,10 +104,12 @@ def test_synthetic_admin_password_is_refreshed_from_development_secret(db_sessio
     _, user_id, _, _ = ensure_synthetic_records(db_session, **values)
     rotated = {**values, "admin_password": "rotated-development-password-2026"}
 
-    ensure_synthetic_records(db_session, **rotated)
-
     admin = db_session.get(User, user_id)
     assert admin is not None
+    ensure_synthetic_records(db_session, **rotated)
+    assert verify_password(values["admin_password"], admin.password_hash)
+
+    ensure_synthetic_records(db_session, **rotated, rotate_admin_password=True)
     assert verify_password(rotated["admin_password"], admin.password_hash)
     assert not verify_password(values["admin_password"], admin.password_hash)
 
