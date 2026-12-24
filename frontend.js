@@ -416,7 +416,39 @@
   function openPasswordRecovery(){document.getElementById("resetEmail").value="";document.getElementById("resetRequestMessage").textContent="";document.getElementById("resetEmailError").textContent="";window.abrirModal("password-reset-request");}
   async function requestPasswordReset(event){event.preventDefault();const email=document.getElementById("resetEmail"),error=document.getElementById("resetEmailError"),message=document.getElementById("resetRequestMessage");error.textContent="";message.textContent="";if(!email.value.trim()){error.textContent="E-mail é obrigatório.";email.focus();return;}if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim())){error.textContent="Informe um e-mail válido.";email.focus();return;}try{const result=await request("/api/v1/auth/password-reset/request",{method:"POST",body:{email:email.value.trim()}});message.textContent=result.message;}catch(_){message.textContent="A solicitação não pôde ser processada agora. Tente novamente mais tarde.";}}
   async function changeTemporaryPassword(event){event.preventDefault();const current=document.getElementById("changeCurrentPassword"),next=document.getElementById("changeNewPassword"),confirm=document.getElementById("changeConfirmPassword"),message=document.getElementById("changePasswordMessage");document.querySelectorAll("#modal-password-change .auth-field-error").forEach(x=>x.textContent="");message.textContent="";if(!current.value){document.getElementById("changeCurrentPasswordError").textContent="Senha provisória é obrigatória.";current.focus();return;}if(next.value.length<12){document.getElementById("changeNewPasswordError").textContent="A nova senha deve ter pelo menos 12 caracteres.";next.focus();return;}if(next.value!==confirm.value){document.getElementById("changeConfirmPasswordError").textContent="As senhas não coincidem.";confirm.focus();return;}try{await request("/api/v1/auth/password/change",{method:"POST",body:{current_password:current.value,new_password:next.value}});current.value="";next.value="";confirm.value="";const old=token;token=null;if(old)try{await fetch(apiBase+"/api/v1/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+old}});}catch(_){}user=null;clinicList=[];clinic=null;role=null;syncAccess();window.fecharModal("password-change");window.abrirModal("login");document.getElementById("loginError").textContent="Senha atualizada. Entre novamente.";document.getElementById("loginError").style.color="var(--verde)";}catch(e){message.textContent=e.message;}}
-  async function confirmPasswordReset(event){event.preventDefault();const message=document.getElementById("resetConfirmMessage"),password=document.getElementById("resetNewPassword").value,confirmation=document.getElementById("resetConfirmPassword").value;if(!passwordResetToken){message.textContent="Este link de redefinição não está disponível.";return;}if(password!==confirmation){message.textContent="As senhas informadas não coincidem.";return;}try{const result=await request("/api/v1/auth/password-reset/confirm",{method:"POST",body:{token:passwordResetToken,new_password:password}});passwordResetToken=null;document.getElementById("resetNewPassword").value="";document.getElementById("resetConfirmPassword").value="";message.textContent=result.message;toast("Senha atualizada. Entre novamente no sistema.","azul");}catch(e){message.textContent=e.message||"Link inválido ou expirado.";}}
+  async function confirmPasswordReset(event) {
+    event.preventDefault();
+    const message = document.getElementById("resetConfirmMessage");
+    const password = document.getElementById("resetNewPassword").value;
+    const confirmation = document.getElementById("resetConfirmPassword").value;
+    if (!passwordResetToken) {
+      message.textContent = "Este link de redefinição não está disponível.";
+      return;
+    }
+    if (password !== confirmation) {
+      message.textContent = "As senhas informadas não coincidem.";
+      return;
+    }
+    try {
+      const result = await request("/api/v1/auth/password-reset/confirm", {
+        method: "POST",
+        body: {token: passwordResetToken, new_password: password}
+      });
+      const emailInput = document.getElementById("loginUser");
+      const passwordInput = document.getElementById("loginPass");
+      const status = document.getElementById("loginError");
+      passwordInput.value = "";
+      document.getElementById("loginUserError").textContent = "";
+      document.getElementById("loginPassError").textContent = "";
+      window.fecharModal("password-reset-confirm");
+      window.abrirModal("login");
+      status.textContent = result.message;
+      status.style.color = "var(--verde)";
+      (emailInput.value ? passwordInput : emailInput).focus();
+    } catch (error) {
+      message.textContent = error.message || "Link inválido ou expirado.";
+    }
+  }
   async function lookupCep(){const input=document.getElementById("cliCep"),status=document.getElementById("cliCepStatus"),digits=String(input.value||"").replace(/\D/g,"");if(digits.length!==8)return;const lookup=window.MEDFICHA_CEP_LOOKUP;if(typeof lookup!=="function"){status.textContent="Consulta de CEP aguardando integração aprovada. Preencha o endereço manualmente.";return;}status.textContent="Consultando CEP…";try{const result=await lookup(digits);if(!result||result.found===false){status.textContent="CEP não localizado. Preencha o endereço manualmente.";return;}const street=result.street||result.logradouro||"",city=result.city||result.localidade||"";const address=document.getElementById("cliEndereco"),cityInput=document.getElementById("cliCidade");if(street&&!address.value.trim())address.value=String(street).slice(0,240);if(city&&!cityInput.value.trim())cityInput.value=String(city).slice(0,120);status.textContent=street||city?"Endereço localizado. Revise os dados e informe número e complemento, se necessário.":"Resposta sem logradouro. Preencha o endereço manualmente.";}catch(_){status.textContent="Consulta indisponível. Preencha o endereço manualmente.";}}
   function renderWeek(){
     const select=document.getElementById("profAgendaSel"), input=document.getElementById("profAgendaData");

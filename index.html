@@ -543,16 +543,16 @@
       <button class="fechar" onclick="fecharModal('login')">✕</button>
     </div>
     <div class="modal-body">
-      <div class="login-box">
+      <form class="login-box" novalidate onsubmit="event.preventDefault(); fazerLogin()">
         <div class="avatar">🧑‍💼</div>
         <div class="login-campo"><label for="loginUser">✉️ E-mail *</label><input type="email" id="loginUser" autocomplete="username" placeholder="seu@email.com" required aria-required="true"><small class="auth-field-error" id="loginUserError"></small></div>
         <div class="login-campo"><label for="loginPass">🔑 Senha *</label><div class="senha-campo"><input type="password" id="loginPass" placeholder="Digite sua senha" autocomplete="current-password" required aria-required="true"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('loginPass',this)">👁</button></div><small class="auth-field-error" id="loginPassError"></small></div>
-        <button class="btn btn-primary" style="width:100%;padding:15px" onclick="fazerLogin()">Entrar no Sistema</button>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:15px">Entrar no Sistema</button>
         <button type="button" class="btn-cancelar" style="width:100%;margin-top:10px" onclick="abrirRecuperacaoSenha()">Esqueci minha senha</button>
         <div class="login-hint" id="loginError" role="status">
           A sessão fica somente na memória desta página e expira conforme a configuração da API.
         </div>
-      </div>
+      </form>
     </div>
   </div>
 </div>
