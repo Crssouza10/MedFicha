@@ -28,7 +28,7 @@ def test_frontend_uses_api_without_demo_records_or_browser_persistence():
     assert 'onclick="procurarClientes()"' in html
     assert "Alterar Cliente" not in html
     assert html.count('class="client-action ') == 2
-    assert "Preenchimento por voz — etapa posterior" in html
+    assert 'src="questionnaire-voice.js"' in html
     assert "Esqueci minha senha" in html
     assert "+55(DD)99999-9999" in script
     assert "999.999.999-99" in script

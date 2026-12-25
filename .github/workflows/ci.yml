@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:18
@@ -37,13 +37,21 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -e ".[test]"
       - name: Check frontend JavaScript syntax
-        run: node --check frontend.js
+        run: |
+          node --check frontend.js
+          node --check questionnaire-voice.js
       - name: Lint
         run: ruff check .
       - name: Apply migration to disposable CI database
         run: alembic upgrade head
       - name: Run tests
-        run: pytest
+        run: pytest --ignore=tests/test_questionnaire_voice_browser.py
+      - name: Install Chromium for questionnaire integration tests
+        run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Verify voice and manual questionnaire flows in Chromium
+        run: pytest tests/test_questionnaire_voice_browser.py
       - name: Verify migration downgrade and re-upgrade
         run: |
           alembic downgrade base

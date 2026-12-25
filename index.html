@@ -326,8 +326,9 @@
   .anamnese-review{white-space:pre-wrap;max-height:55vh;overflow:auto;font:inherit;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px}
   .questionnaire-section{margin:18px 0;padding:18px;background:#f8fbff;border:1px solid #dbeafe;border-radius:14px}
   .questionnaire-section h3{color:var(--azul-escuro);margin-bottom:14px}
-  .voice-preparation{display:flex;flex-direction:column;gap:6px;margin:18px 0;padding:12px;background:#f1f5f9;border-radius:10px;color:var(--cinza);font-size:.9rem}
-  .voice-preparation button{align-self:flex-start;border:0;background:#e2e8f0;color:#64748b;border-radius:9px;padding:10px 14px;font-weight:700}
+  .voice-notice{margin:12px 0;padding:12px;background:#f1f5f9;border-radius:10px;color:var(--azul-escuro);font-size:.9rem}
+  .voice-field{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:.85rem;color:var(--azul-escuro)}
+  .voice-field button{min-height:44px;padding:6px 12px;border:1px solid #bacbe2;border-radius:8px;background:#fff;color:inherit;font:inherit;font-weight:700;cursor:pointer}
   .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
   @media(max-width:600px){.questionnaire-section{padding:12px}.client-actions-grid{gap:8px}.client-action{padding:14px}}
 </style>
@@ -598,7 +599,7 @@
 <div class="modal-overlay" id="modal-ficha-publica">
   <div class="modal" style="max-width:900px">
     <div class="modal-header verde">
-      <div><h2>📋 Ficha de Anamnese</h2><p>Preencha manualmente sem login ou senha da aplicação</p></div>
+      <div><h2>📋 Ficha de Anamnese</h2><p>Preencha sem login ou senha da aplicação</p></div>
       <button class="fechar" onclick="fecharModal('ficha-publica')">✕</button>
     </div>
     <div class="modal-body">
@@ -612,10 +613,6 @@
           <p class="hint" id="publicClinicDestination"></p>
           <p class="hint" id="publicQuestionnaireVersion"></p>
           <div id="publicQuestionnaireFields"></div>
-          <div class="voice-preparation">
-            <button type="button" disabled aria-disabled="true">🎙️ Preenchimento por voz — etapa posterior</button>
-            <span>O formulário atual aceita preenchimento manual. Nenhum microfone ou provedor de voz é acionado.</span>
-          </div>
           <p class="hint">Estas informações são estritamente confidenciais e serão utilizadas apenas pelos profissionais da clínica.</p>
           <div aria-hidden="true" class="honeypot">
             <label for="publicWebsite">Deixe este campo vazio</label>
@@ -1205,6 +1202,7 @@
   atualizarAcesso(); renderizarProfissionais();
 </script>
 <script>window.MEDFICHA_API_BASE = "https://medficha-api-desenvolvimento.up.railway.app";</script>
+<script src="questionnaire-voice.js"></script>
 <script src="frontend.js"></script>
 </body>
 </html>

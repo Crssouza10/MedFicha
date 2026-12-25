@@ -26,4 +26,4 @@ As outras 41 perguntas são opcionais. Respostas `Sim/Não` usam booleanos, perg
 - A operação pública salva o cliente, a anamnese confirmada e o token de agendamento na mesma transação.
 - Links individuais já vinculam a ficha a cliente e clínica antes do preenchimento. Valores anônimos completam somente colunas cadastrais vazias, preservando o histórico cadastral e as respostas da anamnese.
 - A versão 1 permanece imutável. A versão 2 é criada uma vez pelo seed de Desenvolvimento. Uma mudança futura deve criar outra versão.
-- Voz, WhatsApp e serviços externos permanecem desativados.
+- O ditado local em Desenvolvimento preenche os mesmos controles e usa a revisão existente. A ficha é persistida após a confirmação explícita.
