@@ -97,7 +97,10 @@
       if (prefix && !onlyDigits(value.slice(prefix)) && start === end && event.inputType === "deleteContentBackward") return;
       if (start === null || (start === 0 && end === value.length)) return;
       if (start !== end) {
-        if (start < prefix) input.setSelectionRange(prefix, Math.max(prefix, end));
+        if (start < prefix) {
+          if (end <= prefix && event.inputType.startsWith("delete")) event.preventDefault();
+          else input.setSelectionRange(prefix, Math.max(prefix, end));
+        }
         return;
       }
       const direction = event.inputType === "deleteContentBackward" ? -1 :
@@ -106,7 +109,7 @@
         if (start < prefix) input.setSelectionRange(prefix, prefix);
         return;
       }
-      let index = direction < 0 ? start - 1 : start;
+      let index = direction < 0 ? start - 1 : Math.max(start, prefix);
       while (index >= prefix && index < value.length && /\D/.test(value[index])) index += direction;
       if (index >= prefix && index < value.length) {
         const caret = direction < 0 ? index + 1 : index;

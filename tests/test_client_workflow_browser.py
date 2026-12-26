@@ -83,6 +83,15 @@ def test_attendant_register_find_return_and_transfer_intake(chromium, dev_api, m
     tel.press_sequentially(national[-1])
     paste(page, tel, "55" + national)
     expect(tel).to_have_value(normalized_phone)
+    tel.press("Control+a")
+    tel.press_sequentially("+55" + national)
+    expect(tel).to_have_value(normalized_phone)
+    tel.press("Home")
+    tel.press("Delete")
+    assert digits(tel.input_value()) == "55" + national[1:]
+    tel.press("Home")
+    tel.press_sequentially(national[0])
+    expect(tel).to_have_value(normalized_phone)
     page.evaluate("document.querySelector('#cliTel').setSelectionRange(13, 13)")
     tel.press("Backspace")
     assert digits(tel.input_value())[2:] == national[:6] + national[7:]
