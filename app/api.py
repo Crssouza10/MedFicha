@@ -1,6 +1,7 @@
 import secrets
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -42,6 +43,32 @@ from app.security import hash_password, hash_token
 
 router = APIRouter(prefix="/api/v1", tags=["clinic data"])
 STAFF_ROLES = ("owner", "admin", "attendant")
+DEVELOPMENT_INTAKE_ORIGIN = "https://medficha-git-development-carlos-roberto1.vercel.app"
+
+
+def intake_public_base() -> str:
+    from app.config import get_settings
+
+    settings = get_settings()
+    development = settings.app_env.strip().lower() in {"development", "test"}
+    configured = settings.public_app_url.strip() or (DEVELOPMENT_INTAKE_ORIGIN if development else "")
+    try:
+        parsed = urlsplit(configured)
+    except ValueError:
+        raise HTTPException(status_code=503, detail="Endereço da ficha indisponível.") from None
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+        or (development and configured.rstrip("/") != DEVELOPMENT_INTAKE_ORIGIN)
+    ):
+        raise HTTPException(status_code=503, detail="Endereço da ficha indisponível.")
+    return urlunsplit((parsed.scheme, parsed.netloc, "/", "", ""))
+
 PASSWORD_RESET_TTL = timedelta(minutes=20)
 PASSWORD_RESET_MESSAGE = (
     "Se o e-mail estiver vinculado a uma conta ativa, as instruções serão enviadas."
@@ -49,7 +76,7 @@ PASSWORD_RESET_MESSAGE = (
 
 
 def send_password_reset_email(email: str, token: str) -> bool:
-    """Send a password reset link without including account or clinical details."""
+    """Send a password reset link identifying the account without clinical details."""
     from app.config import get_settings
 
     base_url = get_settings().public_app_url.rstrip("/")
@@ -195,6 +222,7 @@ def create_intake_link(
             detail="Client or published questionnaire not found.",
         )
 
+    base_url = intake_public_base()
     raw_token = secrets.token_urlsafe(32)
     expires_at = datetime.now(timezone.utc) + timedelta(hours=payload.expires_in_hours)
     anamnesis = Anamnesis(
@@ -226,7 +254,13 @@ def create_intake_link(
         )
     )
     db.commit()
-    return IntakeLinkResponse(id=access.id, token=raw_token, expires_at=expires_at)
+    return IntakeLinkResponse(
+        id=access.id,
+        token=raw_token,
+        expires_at=expires_at,
+        url=f"{base_url}#intake={raw_token}",
+        recipient_phone=client.phone,
+    )
 
 
 @router.post(

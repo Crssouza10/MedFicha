@@ -669,7 +669,7 @@
     </div>
     <div class="modal-body">
       <div class="client-actions-grid" aria-label="Ações do cadastro do cliente">
-        <button class="client-action blue" onclick="abrirEnvioFicha()">➤ Enviar Ficha Anamnese</button>
+        <button class="client-action blue" id="openClientIntake" onclick="abrirEnvioFicha(this)">➤ Enviar Ficha Anamnese</button>
         <button class="client-action green" onclick="cadastrarClienteManual()">♙ Cadastrar Cliente</button>
       </div>
       <div class="crud-toolbar">
@@ -681,13 +681,13 @@
         <input type="hidden" id="cliId">
         <div class="form-grid">
           <div class="form-campo"><label for="cliNome">👤 Nome Completo *</label><input type="text" id="cliNome" placeholder="Ex: Maria da Silva" required aria-required="true"></div>
-          <div class="form-campo"><label for="cliTel">📱 Telefone *</label><input type="tel" id="cliTel" placeholder="+55(DD)99999-9999" maxlength="32" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliTel">📱 Telefone *</label><input type="tel" id="cliTel" placeholder="+55(DD)99999-9999" maxlength="64" autocomplete="tel" required aria-required="true"></div>
           <div class="form-campo"><label for="cliEmail">✉️ E-mail *</label><input type="email" id="cliEmail" maxlength="320" autocomplete="email" required aria-required="true"></div>
           <div class="form-campo" style="grid-column:1/-1"><label for="cliEndereco">🏠 Endereço *</label><input type="text" id="cliEndereco" maxlength="240" autocomplete="street-address" required aria-required="true"></div>
           <div class="form-campo"><label for="cliCep">📮 CEP *</label><input type="text" id="cliCep" maxlength="9" placeholder="99999-999" autocomplete="postal-code" required aria-required="true"><p id="cliCepStatus" aria-live="polite"></p></div>
           <div class="form-campo"><label for="cliCidade">🏙️ Cidade *</label><input type="text" id="cliCidade" maxlength="120" autocomplete="address-level2" required aria-required="true"></div>
           <div class="form-campo"><label for="cliNasc">🎂 Data de Nascimento *</label><input type="date" id="cliNasc" required aria-required="true"></div>
-          <div class="form-campo"><label for="cliCpf">🔢 CPF *</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="14" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliCpf">🔢 CPF *</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="64" inputmode="numeric" required aria-required="true"></div>
           <div class="form-campo" style="grid-column:1/-1"><label>⚧ Gênero</label>
             <select id="cliGenero"><option value="">Selecione</option><option>Feminino</option><option>Masculino</option><option>Outro</option></select></div>
         </div>
@@ -793,12 +793,17 @@
         <div class="enviar-box" style="background:linear-gradient(180deg,var(--azul-claro),#fff);border-color:var(--azul)">
           <div class="icone-grande">📤</div>
           <h3 style="color:var(--azul-escuro)">Criar Ficha para o Cliente</h3>
-          <div class="input-group"><label>👤 Cliente cadastrado na clínica</label>
+          <div class="input-group"><label for="cliente-ficha">👤 Cliente cadastrado na clínica</label>
             <select id="cliente-ficha"></select></div>
-          <button class="btn btn-primary" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">🔗 Criar link individual</button>
-          <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Link criado. Entregue por canal aprovado pela clínica.</strong>
+          <p class="hint" id="intakePhone" role="status"></p>
+          <button class="btn btn-primary" type="button" id="createIntakeLink" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">🔗 Criar link individual</button>
+          <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Link individual criado</strong>
             <div class="link-ficha" id="linkFicha-cad"></div>
-            <button class="btn btn-success" style="margin-top:10px;width:100%" onclick="copiarLink()">📋 Copiar Link</button></div>
+            <button class="btn btn-success" type="button" style="margin-top:10px;width:100%" onclick="copiarLink()">📋 Copiar Link</button>
+            <p class="hint">Para encaminhar pelo WhatsApp, confira o celular, copie o link e cole na conversa.</p>
+            <a id="intakeWhatsApp" target="_blank" rel="noopener noreferrer" hidden>Abrir WhatsApp</a>
+            <p class="hint">Neste ambiente, o destinatário precisa de acesso ao Preview protegido.</p>
+          </div>
         </div>
       </div>
       <div class="conteudo-aba" id="cadastro-recebidas">

@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import config
 from app.models import Anamnesis, Client, PublicIntakeToken, QuestionnaireVersion
 from app.questionnaire import QUESTIONNAIRE_V1
 from app.security import hash_token
@@ -39,6 +41,8 @@ def test_public_intake_token_is_hashed_expires_and_is_consumed(api_client, db_se
     assert created.status_code == 201
     payload = created.json()
     raw_token = payload["token"]
+    assert payload["url"].split("#")[0] == "https://medficha-git-development-carlos-roberto1.vercel.app/"
+    assert payload["url"].endswith("#intake=" + raw_token)
     access = db_session.scalar(
         select(PublicIntakeToken).where(PublicIntakeToken.id == UUID(payload["id"]))
     )
@@ -209,3 +213,18 @@ def test_confirmed_intake_fills_only_empty_client_profile_fields(api_client, db_
     assert client.phone == "+55 11 98888-1501"
     assert client.address == "Endereço já cadastrado"
     assert client.email == "novo.email@example.test"
+
+
+def test_intake_rejects_wrong_development_project_before_creating_token(api_client, db_session, monkeypatch):
+    clinic, client, headers = setup_intake(db_session, api_client)
+    monkeypatch.setattr(config, "get_settings", lambda: SimpleNamespace(
+        app_env="development", public_app_url="https://outro-projeto.example.test"
+    ))
+    response = api_client.post(
+        f"/api/v1/clinics/{clinic.id}/intake-links",
+        headers=headers,
+        json={"client_id": str(client.id)},
+    )
+    assert response.status_code == 503
+    assert db_session.scalar(select(PublicIntakeToken.id)) is None
+    assert db_session.scalar(select(Anamnesis.id)) is None

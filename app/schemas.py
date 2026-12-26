@@ -91,6 +91,8 @@ class IntakeLinkResponse(BaseModel):
     id: uuid.UUID
     token: str
     expires_at: datetime
+    url: str
+    recipient_phone: str | None
 
 
 class IntakeLinkRevoked(BaseModel):
