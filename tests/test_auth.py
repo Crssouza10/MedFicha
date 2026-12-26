@@ -49,7 +49,7 @@ def test_invalid_password_returns_generic_unauthorized(api_client, db_session: S
         json={"email": "owner@example.test", "password": "incorrect"},
     )
     assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid email or password."
+    assert response.json()["detail"] == "E-mail ou senha inválidos."
 
 
 def test_invalid_email_is_rejected(api_client):
@@ -99,17 +99,40 @@ def test_password_reset_request_is_generic_and_token_is_single_use(api_client, d
     now = datetime.now(timezone.utc)
     assert now + timedelta(minutes=19) <= expiry <= now + timedelta(minutes=21)
 
+    mismatch = api_client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": raw_token, "email": "wrong@example.test", "new_password": "new-synthetic-password-2026"},
+    )
+    assert mismatch.status_code == 400
+    db_session.refresh(user)
+    db_session.refresh(stored)
+    assert stored.used_at is None
+    assert verify_password("original-synthetic-password", user.password_hash)
+
     confirmed = api_client.post(
         "/api/v1/auth/password-reset/confirm",
-        json={"token": raw_token, "new_password": "new-synthetic-password-2026"},
+        json={"token": raw_token, "email": user.email, "new_password": "new-synthetic-password-2026"},
     )
     assert confirmed.status_code == 200
+    assert confirmed.json()["email"] == user.email
     assert verify_password("new-synthetic-password-2026", user.password_hash)
     db_session.refresh(session)
     assert session.revoked_at is not None
     assert stored.used_at is not None
     replay = api_client.post(
         "/api/v1/auth/password-reset/confirm",
-        json={"token": raw_token, "new_password": "another-synthetic-password-2026"},
+        json={"token": raw_token, "email": user.email, "new_password": "another-synthetic-password-2026"},
     )
     assert replay.status_code == 400
+
+
+def test_invalid_recovery_request_does_not_return_secret_inputs(api_client):
+    short_password = "S3gredo!"
+    short_token = "token-curto-sintetico"
+    response = api_client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": short_token, "email": "inválido", "new_password": short_password},
+    )
+    assert response.status_code == 422
+    assert all("input" not in item for item in response.json()["detail"])
+    assert short_token not in response.text and short_password not in response.text

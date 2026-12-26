@@ -24,7 +24,7 @@ class LoginRequest(BaseModel):
     def normalize_email(cls, value: str) -> str:
         normalized = value.strip().lower()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
-            raise ValueError("Enter a valid email address.")
+            raise ValueError("Informe um e-mail válido.")
         return normalized
 
 
@@ -40,7 +40,7 @@ class PasswordResetRequest(BaseModel):
         return normalized
 
 
-class PasswordResetConfirmRequest(BaseModel):
+class PasswordResetConfirmRequest(PasswordResetRequest):
     token: str = Field(min_length=32, max_length=256)
     new_password: str = Field(min_length=12, max_length=1024)
 
@@ -52,6 +52,10 @@ class PasswordChangeRequest(BaseModel):
 
 class PasswordResetResponse(BaseModel):
     message: str
+
+
+class PasswordResetConfirmResponse(PasswordResetResponse):
+    email: str
 
 
 class UserResponse(BaseModel):

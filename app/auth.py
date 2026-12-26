@@ -28,15 +28,16 @@ from app.schemas import (
 from app.security import generate_session_token, hash_password, hash_token, verify_password
 
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
+INVALID_CREDENTIALS = "E-mail ou senha inválidos."
 
 
 @router.post("/login", response_model=LoginResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
-    user = db.scalar(select(User).where(User.email == payload.email))
+    user = db.scalar(select(User).where(User.email == payload.email).with_for_update())
     if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
+            detail=INVALID_CREDENTIALS,
         )
 
     now = utc_now()
@@ -46,7 +47,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
     if user.must_change_password and temporary_expiry is not None and temporary_expiry <= now:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
+            detail=INVALID_CREDENTIALS,
         )
 
     if user.must_change_password:

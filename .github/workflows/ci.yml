@@ -45,13 +45,13 @@ jobs:
       - name: Apply migration to disposable CI database
         run: alembic upgrade head
       - name: Run tests
-        run: pytest --ignore=tests/test_questionnaire_voice_browser.py
-      - name: Install Chromium for questionnaire integration tests
+        run: pytest --ignore=tests/test_questionnaire_voice_browser.py --ignore=tests/test_password_reset_browser.py
+      - name: Install Chromium for browser integration tests
         run: |
           python -m pip install playwright==1.58.0
           python -m playwright install --with-deps chromium
-      - name: Verify voice and manual questionnaire flows in Chromium
-        run: pytest tests/test_questionnaire_voice_browser.py
+      - name: Verify questionnaire and password recovery flows in Chromium
+        run: pytest tests/test_questionnaire_voice_browser.py tests/test_password_reset_browser.py
       - name: Verify migration downgrade and re-upgrade
         run: |
           alembic downgrade base

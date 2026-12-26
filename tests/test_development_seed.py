@@ -79,7 +79,8 @@ def test_synthetic_admin_can_log_in_after_password_reset_and_redeploy(api_client
     (token,) = delivered_tokens
     new_password = "Nova-senha-sintética-2026!"
     response = api_client.post(
-        "/api/v1/auth/password-reset/confirm", json={"token": token, "new_password": new_password}
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": token, "email": values["admin_email"], "new_password": new_password},
     )
     assert response.status_code == 200
 
