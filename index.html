@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MedFicha — Gestão Completa para Clínicas</title>
+<title>MedFicha — Protótipo visual</title>
 <style>
   :root{
     --azul:#1565d8; --azul-escuro:#0d3b8c; --azul-claro:#e8f1fd;
@@ -37,6 +37,7 @@
   .btn-agendar:hover{background:#db2777}
   .btn-sair{background:#fee2e2;color:var(--vermelho);padding:10px 16px;font-size:.88rem}
 
+  .prototype-warning{background:#fff7ed;color:#9a3412;border-bottom:1px solid #fed7aa;padding:12px 20px;text-align:center;font-weight:800}
   .hero{background:linear-gradient(135deg,var(--azul-escuro) 0%,var(--azul) 60%,#3b82f6 100%);
         color:#fff;padding:70px 0 95px;text-align:center;position:relative;overflow:hidden}
   .hero::after{content:"";position:absolute;bottom:-60px;left:50%;transform:translateX(-50%);
@@ -257,6 +258,22 @@
   @media(max-width:700px){.form-grid{grid-template-columns:1fr}}
   .form-campo label{font-weight:700;color:var(--azul-escuro);margin-bottom:5px;font-size:.86rem;display:block}
   .form-campo input,.form-campo select{padding:12px 14px;border:2px solid #cbd5e1;border-radius:10px;font-size:.98rem;font-weight:600;background:#fff;width:100%}
+  .form-campo.com-erro input,.form-campo.com-erro select{border-color:var(--vermelho);box-shadow:0 0 0 3px rgba(220,38,38,.1)}
+  .client-field-error{display:block;color:#b91c1c;font-size:.82rem;font-weight:700;margin-top:4px}
+  .auth-field-error{display:block;color:#b91c1c;font-size:.84rem;font-weight:700;margin-top:4px;min-height:1.1em}
+  .client-portal-section{margin:8px 0 20px}.client-portal-section h3{color:var(--azul-escuro);margin:0 0 10px}
+  .consulta-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #dbe3ee;border-radius:10px;margin:8px 0;flex-wrap:wrap}
+  .consulta-item span{color:var(--cinza)}
+  .client-form-errors{margin:12px 0;padding:12px 14px;border:1px solid #fecaca;border-radius:12px;background:#fef2f2;color:#991b1b}
+  .client-form-errors[hidden]{display:none}.client-form-errors ul{margin:6px 0 0 20px}
+  .client-incomplete{display:inline-block;margin:4px 0 0;color:#9a3412;font-size:.78rem;font-weight:700}
+  .client-confirm-copy{padding:24px 28px 8px;color:var(--texto)}
+  .client-confirm-copy ul{margin:10px 0 0 20px;color:var(--cinza)}
+  .client-confirm-actions{display:flex;justify-content:flex-end;gap:10px;padding:16px 28px 26px;flex-wrap:wrap}
+  .client-confirm-actions button{border-radius:10px;padding:12px 20px;font-weight:800;cursor:pointer}
+  .client-confirm-cancel{border:2px solid #cbd5e1;color:var(--cinza);background:#fff}
+  .client-confirm-submit{border:2px solid #b91c1c;color:#fff;background:#dc2626}
+  .client-confirm-submit:hover{background:#b91c1c}
   .dias-check{display:flex;flex-wrap:wrap;gap:7px}
   .dia-chip{position:relative}
   .dia-chip input{position:absolute;opacity:0}
@@ -288,6 +305,36 @@
   .reveal{opacity:0;transform:translateY(26px);transition:.7s}
   .reveal.visivel{opacity:1;transform:none}
   @media(max-width:768px){.nav-links a:not(.btn){display:none}.hero{padding:46px 0 76px}.modal-body{padding:18px}}
+  .client-actions-grid{display:grid;grid-template-columns:1fr;gap:9px;margin:0 0 22px}
+  .senha-campo{position:relative;display:flex;align-items:center}
+  .senha-campo input{width:100%;padding-right:52px}
+  .senha-olho{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:#edf4ff;color:#174e9e;border-radius:8px;padding:8px 10px;cursor:pointer;font-weight:700}
+  .review-answer-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid #dbe5f2;padding:10px 0}
+  .review-answer-row>div{display:grid;gap:4px;min-width:0}
+  .review-answer-row strong{color:#173d78}
+  .review-answer-row span{overflow-wrap:anywhere}
+  .review-correct{border:1px solid #b8cce8;border-radius:8px;background:#f3f7ff;color:#174e9e;padding:7px 10px;white-space:nowrap;cursor:pointer}
+  .review-correct:disabled{color:#65758d;background:#f3f5f8;cursor:default}
+  .client-anamnesis-section{margin:18px 0}
+  .client-anamnesis-section dl{margin:8px 0}
+  .client-anamnesis-section dt{font-weight:700;padding:8px 0 2px}
+  .client-anamnesis-section dd{margin:0;border-bottom:1px solid #e2e8f0;padding:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .anamnese-review h4{margin:16px 0 4px;color:#173d78}
+  #cliCepStatus{min-height:1.2em;margin:4px 0 0;color:#596b84;font-size:.84rem}
+  @media(min-width:769px){.client-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .client-action{width:100%;border:0;border-radius:14px;padding:15px 18px;color:#fff;font-size:1rem;font-weight:700;cursor:pointer}
+  .client-action.blue{background:#1d63d4}.client-action.green{background:#159447}.client-action.orange{background:#e99413}
+  .client-search{margin:16px 0 12px;padding:14px;background:#f1f5f9;border-radius:12px}
+  .client-search label{display:block;font-weight:700;color:var(--azul-escuro);margin-bottom:6px}
+  .client-search div{display:flex;gap:8px;flex-wrap:wrap}.client-search input{flex:1;min-width:220px;padding:12px;border:1px solid #cbd5e1;border-radius:10px}
+  .anamnese-review{white-space:pre-wrap;max-height:55vh;overflow:auto;font:inherit;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px}
+  .questionnaire-section{margin:18px 0;padding:18px;background:#f8fbff;border:1px solid #dbeafe;border-radius:14px}
+  .questionnaire-section h3{color:var(--azul-escuro);margin-bottom:14px}
+  .voice-notice{margin:12px 0;padding:12px;background:#f1f5f9;border-radius:10px;color:var(--azul-escuro);font-size:.9rem}
+  .voice-field{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:.85rem;color:var(--azul-escuro)}
+  .voice-field button{min-height:44px;padding:6px 12px;border:1px solid #bacbe2;border-radius:8px;background:#fff;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+  .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+  @media(max-width:600px){.questionnaire-section{padding:12px}.client-actions-grid{gap:8px}.client-action{padding:14px}}
 </style>
 </head>
 <body>
@@ -300,20 +347,22 @@
       <a href="#acessos">Acessos</a>
       <a href="#modulos">Módulos</a>
       <a href="#" id="btnMinhaFicha" class="btn btn-success" style="display:none" onclick="abrirModal('minha-ficha');return false;">📄 Minha Ficha</a>
+      <a href="#" id="btnPainelClinica" class="btn btn-primary" style="display:none" onclick="abrirModal('cadastro');return false;">📋 Painel da Clínica</a>
       <a href="#" id="btnLoginNav" class="btn btn-login" onclick="abrirModal('login');return false;">🔐 Login</a>
       <a href="#" id="btnSair" class="btn btn-sair" style="display:none" onclick="sair();return false;">🚪 Sair</a>
     </div>
   </div>
 </nav>
+<div class="prototype-warning" role="status">Integração disponível para ambiente de desenvolvimento configurado. Não use dados reais neste ciclo.</div>
 
 <header class="hero">
   <div class="container">
-    <h1><mark>MedFicha</mark> — o sistema completo da sua clínica</h1>
-    <p>Ficha de anamnese por voz, agendamento inteligente e gestão de profissionais — tudo em um só lugar, 100% gratuito.</p>
+    <h1><mark>MedFicha</mark> — protótipo da plataforma clínica</h1>
+    <p>Interface integrada aos contratos da API de desenvolvimento, com autorização validada no servidor.</p>
     <div class="selos">
-      <div>🎤 Ficha por voz</div>
-      <div>🗓️ Agendamento livre</div>
-      <div>🔐 Níveis de acesso</div>
+      <div>📋 Questionário versionado</div>
+      <div>🗓️ Agenda em planejamento</div>
+      <div>🔐 API em desenvolvimento</div>
     </div>
   </div>
 </header>
@@ -374,7 +423,7 @@
           <li class="ok">CRUD de profissionais com dias, horários e intervalo</li>
           <li class="ok">Ver e gerenciar todas as fichas anamnese</li>
           <li class="ok">Gerenciar todos os agendamentos</li>
-          <li class="ok">Enviar fichas via WhatsApp</li>
+          <li class="ok">Gerar link individual para canal aprovado</li>
         </ul>
       </div>
       <div class="acesso-card cliente reveal">
@@ -413,7 +462,7 @@
           <li>Horários respeitam o expediente do profissional</li>
         </ul>
         <span class="status publico">🌐 ACESSO PÚBLICO</span>
-        <button class="btn-modulo publico" onclick="abrirModal('ficha-publica')">📋 Acessar Ficha Cadastral</button>
+        <button class="btn-modulo publico" onclick="abrirModal('ficha-publica')">📋 Acessar Ficha de Anamnese</button>
         <button class="btn-modulo agendar" onclick="abrirModal('agendar-publico')">🗓️ Agendar Avaliação</button>
       </div>
 
@@ -437,8 +486,8 @@
         <div class="num">3</div>
         <div class="icone">📅</div>
         <h3>Agenda do Cliente</h3>
-        <p>Consulta da ficha anamnese pronta e marcação de consulta.</p>
-        <ul><li>Ficha preenchida</li><li>Escolha de profissional</li><li>Horários por expediente</li></ul>
+        <p>Área individual do Cliente (Nível 3), com acesso somente aos próprios registros.</p>
+        <ul><li>Cadastro e agendamentos próprios</li><li>Fichas confirmadas da própria conta</li></ul>
         <span class="status lock">🔒 REQUER LOGIN</span>
         <button class="btn-modulo desativo" data-modal="agenda-cliente">🔐 Acessar após Login</button>
       </div>
@@ -481,10 +530,10 @@
         <div class="num">7</div>
         <div class="icone">👥</div>
         <h3>Controle de Colaboradores</h3>
-        <p>Equipe, escalas e permissões.</p>
-        <ul><li>⏳ Aguardando legislação 5x2</li></ul>
-        <span class="status aguardar">⏳ AGUARDAR</span>
-        <button class="btn-modulo desativo" disabled>Em desenvolvimento</button>
+        <p>Cadastro, pesquisa, perfis e controle de acesso da clínica.</p>
+        <ul><li>Inativar e reativar colaboradores</li><li>Auditoria e escopo por clínica</li></ul>
+        <span class="status lock">🔒 REQUER ACESSO</span>
+        <button class="btn-modulo desativo" data-modal="colaboradores">🔐 Acessar após Login</button>
       </div>
 
     </div>
@@ -495,44 +544,122 @@
 <div class="modal-overlay" id="modal-login">
   <div class="modal" style="max-width:480px">
     <div class="modal-header">
-      <div><h2>🔐 Login — MedFicha</h2><p>Selecione seu perfil de acesso</p></div>
+      <div><h2>🔐 Login — MedFicha</h2><p>Acesso à clínica vinculada à sua conta</p></div>
       <button class="fechar" onclick="fecharModal('login')">✕</button>
     </div>
     <div class="modal-body">
-      <div class="login-box">
+      <form class="login-box" novalidate onsubmit="event.preventDefault(); fazerLogin()">
         <div class="avatar">🧑‍💼</div>
-        <div class="login-campo"><label>👤 Usuário</label><input type="text" id="loginUser" placeholder="Digite seu usuário"></div>
-        <div class="login-campo"><label>🔑 Senha</label><input type="password" id="loginPass" placeholder="Digite sua senha"></div>
-        <button class="btn btn-primary" style="width:100%;padding:15px" onclick="fazerLogin()">Entrar no Sistema</button>
-        <div class="login-hint">
-          💡 <strong>Demonstração:</strong><br>
-          🧑‍💼 Atendente (Nível 1): <code>admin</code> / <code>medficha</code> — acesso total<br>
-          🙋 Cliente (Nível 2): <code>cliente</code> / <code>123</code> — somente leitura da própria ficha
+        <div class="login-campo"><label for="loginUser">✉️ E-mail *</label><input type="email" id="loginUser" autocomplete="username" placeholder="seu@email.com" required aria-required="true"><small class="auth-field-error" id="loginUserError"></small></div>
+        <div class="login-campo"><label for="loginPass">🔑 Senha *</label><div class="senha-campo"><input type="password" id="loginPass" placeholder="Digite sua senha" autocomplete="current-password" required aria-required="true"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('loginPass',this)">👁</button></div><small class="auth-field-error" id="loginPassError"></small></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:15px">Entrar no Sistema</button>
+        <button type="button" class="btn-cancelar" style="width:100%;margin-top:10px" onclick="abrirRecuperacaoSenha()">Esqueci minha senha</button>
+        <div class="login-hint" id="loginError" role="status">
+          A sessão fica somente na memória desta página e expira conforme a configuração da API.
         </div>
-      </div>
+      </form>
     </div>
   </div>
 </div>
 
-<!-- FICHA PÚBLICA -->
+<div class="modal-overlay" id="modal-password-reset-request">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><div><h2>🔐 Recuperar acesso</h2><p>Informe o e-mail da conta</p></div><button class="fechar" onclick="fecharModal('password-reset-request')">✕</button></div>
+    <div class="modal-body"><form onsubmit="solicitarRedefinicaoSenha(event)">
+      <div class="form-campo"><label for="resetEmail">E-mail da conta *</label><input type="email" id="resetEmail" required aria-required="true" maxlength="320" autocomplete="email"><small class="auth-field-error" id="resetEmailError"></small></div>
+      <p id="resetRequestMessage" class="hint" role="status"></p>
+      <p class="hint">Se a conta estiver apta, as instruções serão enviadas para o e-mail cadastrado.</p>
+      <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Solicitar link</button><button type="button" class="btn-cancelar" onclick="fecharModal('password-reset-request')">Fechar</button></div>
+    </form></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-password-reset-confirm">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><div><h2>🔑 Definir nova senha</h2><p>Link temporário de uso único</p></div><button class="fechar" onclick="fecharModal('password-reset-confirm')">✕</button></div>
+    <div class="modal-body"><form onsubmit="confirmarRedefinicaoSenha(event)">
+      <div class="form-campo"><label for="resetAccountEmail">E-mail de login da conta</label><input type="email" id="resetAccountEmail" name="username" required maxlength="320" autocomplete="section-recovery username" aria-describedby="resetAccountHint"><p class="hint" id="resetAccountHint">Informe a conta indicada na mensagem de recuperação.</p></div>
+      <div class="form-campo"><label for="resetNewPassword">Nova senha</label><div class="senha-campo"><input type="password" id="resetNewPassword" name="new-password" required minlength="12" maxlength="1024" autocomplete="section-recovery new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('resetNewPassword',this)">👁</button></div></div>
+      <div class="form-campo"><label for="resetConfirmPassword">Confirme a nova senha</label><div class="senha-campo"><input type="password" id="resetConfirmPassword" name="confirm-password" required minlength="12" maxlength="1024" autocomplete="section-recovery new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('resetConfirmPassword',this)">👁</button></div></div>
+      <p id="resetConfirmMessage" class="hint" role="status"></p>
+      <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Atualizar senha</button></div>
+    </form></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-password-change">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><div><h2>🔐 Troque sua senha</h2><p>A senha provisória precisa ser alterada antes do acesso</p></div></div>
+    <div class="modal-body"><form onsubmit="alterarSenhaProvisoria(event)">
+      <div class="form-campo"><label for="changeCurrentPassword">Senha provisória *</label><div class="senha-campo"><input type="password" id="changeCurrentPassword" required autocomplete="current-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('changeCurrentPassword',this)">👁</button></div><small class="auth-field-error" id="changeCurrentPasswordError"></small></div>
+      <div class="form-campo"><label for="changeNewPassword">Nova senha (mínimo 12 caracteres) *</label><div class="senha-campo"><input type="password" id="changeNewPassword" required minlength="12" maxlength="1024" autocomplete="new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('changeNewPassword',this)">👁</button></div><small class="auth-field-error" id="changeNewPasswordError"></small></div>
+      <div class="form-campo"><label for="changeConfirmPassword">Confirme a nova senha *</label><div class="senha-campo"><input type="password" id="changeConfirmPassword" required minlength="12" maxlength="1024" autocomplete="new-password"><button type="button" class="senha-olho" aria-label="Mostrar senha" onclick="alternarSenha('changeConfirmPassword',this)">👁</button></div><small class="auth-field-error" id="changeConfirmPasswordError"></small></div>
+      <p id="changePasswordMessage" class="hint" role="status"></p>
+      <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Atualizar senha</button></div>
+    </form></div>
+  </div>
+</div>
+
+<!-- FICHA DE ANAMNESE PÚBLICA -->
 <div class="modal-overlay" id="modal-ficha-publica">
-  <div class="modal" style="max-width:560px">
+  <div class="modal" style="max-width:900px">
     <div class="modal-header verde">
-      <div><h2>📋 Ficha Cadastral</h2><p>Receba sua ficha de anamnese no seu WhatsApp</p></div>
+      <div><h2>📋 Ficha de Anamnese</h2><p>Preencha sem login ou senha da aplicação</p></div>
       <button class="fechar" onclick="fecharModal('ficha-publica')">✕</button>
     </div>
     <div class="modal-body">
-      <div class="enviar-box">
-        <div class="icone-grande">🙋</div>
-        <h3>É você quem envia a ficha para si!</h3>
-        <p style="color:var(--cinza);margin-bottom:20px">Informe seu celular. O MedFicha gera sua ficha única para preencher <strong>por voz</strong>.</p>
-        <div class="input-group"><label>📱 Seu Telefone (WhatsApp)</label>
-          <input type="tel" id="telPublico" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
-        <button class="btn btn-success" style="width:100%;max-width:400px;padding:16px;font-size:1.05rem" onclick="gerarFichaPublica()">📲 Enviar Ficha para Mim</button>
-        <div class="sucesso-msg" id="msgPublica"><strong>✅ Sua ficha foi gerada!</strong>
-          <div class="link-ficha" id="linkPublica"></div>
-          <button class="btn btn-success" style="margin-top:12px;width:100%" onclick="mostrarToast('🎤 Abrindo ficha por voz...')">🎤 Começar a Preencher</button></div>
+      <form id="publicClientRegistrationForm" style="display:none" onsubmit="salvarCadastroPublico(event)">
+        <div id="publicClientEntryFields">
+          <p class="hint">Os dados pessoais marcados com asterisco são obrigatórios. A data da ficha é preenchida automaticamente no fuso da clínica.</p>
+          <div class="form-campo" id="publicClinicChoiceWrap">
+            <label for="publicClinicChoice">Clínica destinatária</label>
+            <select id="publicClinicChoice" required></select>
+          </div>
+          <p class="hint" id="publicClinicDestination"></p>
+          <p class="hint" id="publicQuestionnaireVersion"></p>
+          <div id="publicQuestionnaireFields"></div>
+          <p class="hint">Estas informações são estritamente confidenciais e serão utilizadas apenas pelos profissionais da clínica.</p>
+          <div aria-hidden="true" class="honeypot">
+            <label for="publicWebsite">Deixe este campo vazio</label>
+            <input id="publicWebsite" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <div class="form-acoes">
+            <button type="submit" class="btn-salvar-prof">👁️ Revisar respostas</button>
+            <button type="button" class="btn-cancelar" onclick="fecharModal('ficha-publica')">Voltar</button>
+          </div>
+        </div>
+        <div id="publicClientReview" style="display:none">
+          <h3 style="color:var(--azul-escuro);margin-bottom:12px">Revise a ficha completa antes de confirmar</h3>
+          <div id="publicClientReviewSummary" class="anamnese-review"></div>
+          <div class="form-acoes">
+            <button type="button" class="btn-cancelar" onclick="editarCadastroPublico()">Editar respostas</button>
+            <button type="submit" class="btn-salvar-prof">✅ Confirmar e salvar ficha</button>
+          </div>
+        </div>
+        <p id="publicRegistrationError" class="hint" role="alert"></p>
+      </form>
+      <div id="publicClientSaved" class="sucesso-msg" style="display:none">
+        <strong>✅ Ficha de anamnese salva</strong>
+        <p id="publicClientSavedMessage" style="margin:10px 0"></p>
+        <button type="button" class="btn-confirmar-ag" onclick="abrirModal('agendar-publico')">🗓️ Continuar para Agendar Avaliação</button>
       </div>
+      <div id="publicIntakeStatus" class="vazio-msg" style="display:none"></div>
+      <form id="publicIntakeForm" style="display:none" onsubmit="salvarAnamnesePublica(event)">
+        <div id="questionnaireFields"></div>
+        <div id="intakeReviewPanel" style="display:none">
+          <h3 style="color:var(--azul-escuro);margin-bottom:12px">Revise as respostas antes de confirmar</h3>
+          <div id="intakeReviewSummary" class="anamnese-review"></div>
+          <div class="form-acoes">
+            <button type="button" class="btn-cancelar" onclick="editarRespostasAnamnese()">Editar respostas</button>
+            <button type="button" class="btn-salvar-prof" onclick="confirmarAnamnesePublica()">✅ Confirmar ficha</button>
+          </div>
+        </div>
+        <div class="form-acoes" id="intakeActions">
+          <button type="submit" class="btn-salvar-prof">💾 Salvar respostas</button>
+          <button type="button" class="btn btn-success" onclick="revisarAnamnesePublica()">👁️ Revisar e confirmar</button>
+        </div>
+        <p class="hint">Este link individual é temporário, vinculado ao cadastro da clínica e consumido após a confirmação.</p>
+      </form>
     </div>
   </div>
 </div>
@@ -541,32 +668,63 @@
 <div class="modal-overlay" id="modal-clientes">
   <div class="modal">
     <div class="modal-header">
-      <div><h2>📋 Cadastro do Cliente</h2><p>Nível 1 — Atendente | CRUD completo</p></div>
+      <div><h2>📋 Cadastro do Cliente</h2><p>Dados operacionais limitados à clínica selecionada</p></div>
       <button class="fechar" onclick="fecharModal('clientes')">✕</button>
     </div>
     <div class="modal-body">
+      <div class="client-actions-grid" aria-label="Ações do cadastro do cliente">
+        <button class="client-action blue" id="openClientIntake" onclick="abrirEnvioFicha(this)">➤ Enviar Ficha Anamnese</button>
+        <button class="client-action green" onclick="cadastrarClienteManual()">♙ Cadastrar Cliente</button>
+      </div>
       <div class="crud-toolbar">
         <h3 style="color:var(--azul-escuro)">Clientes <span class="contador" style="background:var(--azul)" id="contadorCli">0</span></h3>
-        <button class="btn-novo azul" onclick="novoCliente()">➕ Novo Cliente</button>
       </div>
       <div class="form-prof azul" id="formCli">
         <h4 id="formCliTitulo">➕ Cadastrar Novo Cliente</h4>
+        <div id="clientFormErrors" class="client-form-errors" role="alert" aria-live="polite" hidden></div>
         <input type="hidden" id="cliId">
         <div class="form-grid">
-          <div class="form-campo"><label>👤 Nome Completo</label><input type="text" id="cliNome" placeholder="Ex: Maria da Silva"></div>
-          <div class="form-campo"><label>📱 Telefone</label><input type="tel" id="cliTel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
-          <div class="form-campo"><label>🎂 Data de Nascimento</label><input type="date" id="cliNasc"></div>
-          <div class="form-campo"><label>🔢 CPF</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="14"></div>
+          <div class="form-campo"><label for="cliNome">👤 Nome Completo *</label><input type="text" id="cliNome" placeholder="Ex: Maria da Silva" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliTel">📱 Telefone *</label><input type="tel" id="cliTel" placeholder="+55(DD)99999-9999" maxlength="64" autocomplete="tel" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliEmail">✉️ E-mail *</label><input type="email" id="cliEmail" maxlength="320" autocomplete="email" required aria-required="true"></div>
+          <div class="form-campo" style="grid-column:1/-1"><label for="cliEndereco">🏠 Endereço *</label><input type="text" id="cliEndereco" maxlength="240" autocomplete="street-address" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliCep">📮 CEP *</label><input type="text" id="cliCep" maxlength="9" placeholder="99999-999" autocomplete="postal-code" required aria-required="true"><p id="cliCepStatus" aria-live="polite"></p></div>
+          <div class="form-campo"><label for="cliCidade">🏙️ Cidade *</label><input type="text" id="cliCidade" maxlength="120" autocomplete="address-level2" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliNasc">🎂 Data de Nascimento *</label><input type="date" id="cliNasc" required aria-required="true"></div>
+          <div class="form-campo"><label for="cliCpf">🔢 CPF *</label><input type="text" id="cliCpf" placeholder="000.000.000-00" maxlength="64" inputmode="numeric" required aria-required="true"></div>
           <div class="form-campo" style="grid-column:1/-1"><label>⚧ Gênero</label>
             <select id="cliGenero"><option value="">Selecione</option><option>Feminino</option><option>Masculino</option><option>Outro</option></select></div>
         </div>
         <div class="form-acoes"><button class="btn-salvar-prof" onclick="salvarCliente()">💾 Salvar Cliente</button>
           <button class="btn-cancelar" onclick="cancelarCli()">Cancelar</button></div>
       </div>
+      <div class="client-search">
+        <label for="clienteBusca">Procurar por nome, CPF ou telefone</label>
+        <div><input type="search" id="clienteBusca" maxlength="160" autocomplete="off" placeholder="Digite para localizar cliente" onkeydown="if(event.key==='Enter'){event.preventDefault();procurarClientes();}">
+          <button type="button" class="btn-novo azul" onclick="procurarClientes()">Procurar</button>
+          <button type="button" class="btn-cancelar" onclick="limparPesquisaCliente()">Limpar</button></div>
+      </div>
       <div class="tabela-wrap" style="margin-top:0">
         <table><thead><tr><th>Nome</th><th>Telefone</th><th>Nascimento</th><th>CPF</th><th>Gênero</th><th>Ações</th></tr></thead>
         <tbody id="tabelaCli"></tbody></table>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-inativar-cliente" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="clientDeactivateTitle" style="max-width:560px">
+    <div class="modal-header">
+      <div><h2 id="clientDeactivateTitle">Inativar cliente?</h2><p>Confirme a alteração do cadastro</p></div>
+      <button class="fechar" type="button" aria-label="Fechar confirmação" onclick="cancelarInativacaoCliente()">✕</button>
+    </div>
+    <div class="client-confirm-copy">
+      <p>O cliente ficará indisponível para novos agendamentos.</p>
+      <ul><li>O cadastro será preservado.</li><li>As fichas de anamnese serão preservadas.</li><li>O histórico de consultas será mantido.</li></ul>
+    </div>
+    <div class="client-confirm-actions">
+      <button type="button" class="client-confirm-cancel" onclick="cancelarInativacaoCliente()">Cancelar</button>
+      <button type="button" class="client-confirm-submit" id="confirmClientDeactivate" onclick="confirmarInativacaoCliente()">Inativar Cliente</button>
     </div>
   </div>
 </div>
@@ -580,22 +738,7 @@
     </div>
     <div class="modal-body">
       <span class="badge-leitura">🔒 Você visualiza apenas seus próprios dados. Para alterações, procure a recepção.</span>
-      <div class="ficha-card" style="border-color:var(--verde)">
-        <div class="ficha-topo"><div class="ficha-info"><h4>👤 Eliane Amorzinho</h4><div class="meta">🆔 C1 • 📱 (61) 99151-5379</div></div>
-          <span class="status-tag confirmada">✅ Cadastrada</span></div>
-        <div class="ficha-dados">
-          <div class="dado-item"><strong>Nascimento</strong><span>15/03/1958</span></div>
-          <div class="dado-item"><strong>Gênero</strong><span>Feminino</span></div>
-          <div class="dado-item"><strong>CPF</strong><span>123.456.789-00</span></div>
-          <div class="dado-item"><strong>Alergias</strong><span>Nenhuma</span></div></div>
-        <div class="ficha-queixa"><strong>🩺 Queixa Principal</strong><p>Dores constantes na lombar e dificuldade para dormir.</p></div>
-        <div class="ficha-queixa" style="background:var(--verde-claro);border-left-color:var(--verde)">
-          <strong style="color:var(--verde)">📋 Histórico</strong><p>Hipertensão controlada, cirurgia de joelho em 2019.</p></div>
-        <div class="ficha-acoes">
-          <button class="btn-pdf" onclick="mostrarToast('📄 Gerando PDF da sua ficha...')">📄 Baixar Minha Ficha (PDF)</button>
-          <button class="btn-modulo agendar" style="margin:0;max-width:220px" onclick="fecharModal('minha-ficha');abrirModal('agendar-publico')">🗓️ Agendar Avaliação</button>
-        </div>
-      </div>
+      <div class="vazio-msg">A área de cliente não está habilitada nesta etapa.</div>
     </div>
   </div>
 </div>
@@ -604,40 +747,34 @@
 <div class="modal-overlay" id="modal-agendar-publico">
   <div class="modal">
     <div class="modal-header rosa">
-      <div><h2>🗓️ Agendar Avaliação</h2><p>Agende sem precisar de login</p></div>
+      <div><h2>🗓️ Agendar Avaliação</h2><p>Acesso público protegido por ficha temporária</p></div>
       <button class="fechar" onclick="fecharModal('agendar-publico')">✕</button>
     </div>
     <div class="modal-body">
       <div class="agendar-box">
         <h3>📅 Agende sua Consulta</h3>
-        <p class="sub">Você receberá a confirmação no seu WhatsApp.</p>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">1</span> Seus dados</div>
-          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px">
-            <div class="input-group" style="margin:0"><label>👤 Nome completo</label><input type="text" id="agNome" placeholder="Ex: Maria da Silva"></div>
-            <div class="input-group" style="margin:0"><label>📱 WhatsApp</label><input type="tel" id="agTel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
-          </div></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">2</span> Tipo de consulta</div>
-          <div class="tipos-consulta">
-            <div class="tipo-card" onclick="selecionarTipo(this,'Avaliação')"><span class="ic">🩺</span><strong>Avaliação</strong><span>Primeira consulta</span></div>
-            <div class="tipo-card" onclick="selecionarTipo(this,'Retorno')"><span class="ic">🔄</span><strong>Retorno</strong><span>Reavaliação</span></div>
-            <div class="tipo-card" onclick="selecionarTipo(this,'Outros')"><span class="ic">📋</span><strong>Outros</strong><span>Outra finalidade</span></div>
-          </div></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">3</span> Profissional</div>
+        <p class="sub">A disponibilidade é calculada pela clínica e atualizada pela API.</p>
+        <div class="etapa">
+          <div class="etapa-titulo"><span class="num-etapa">1</span> Ficha cadastral</div>
+          <div id="publicClientStatus" class="hint">Ficha temporária vinculada a esta clínica.</div>
+          <div id="publicClinicNameAg" class="hint"></div>
+        </div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">2</span> Profissional</div>
           <div class="prof-select-grid" id="profSelectGrid"></div></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">4</span> Data</div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">3</span> Data</div>
           <input type="date" class="data-input" id="agData" onchange="atualizarHorariosAg()"></div>
-        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">5</span> Horário</div>
+        <div class="etapa"><div class="etapa-titulo"><span class="num-etapa">4</span> Horário</div>
           <div class="info-exp" id="infoExpAg"></div>
-          <div class="horarios" id="horariosAg"><div style="color:var(--cinza);font-size:.9rem">👆 Selecione profissional e data…</div></div></div>
-        <button class="btn-confirmar-ag" onclick="confirmarAgendamentoPublico()">✅ Confirmar Agendamento</button>
+          <div class="horarios" id="horariosAg"><div style="color:var(--cinza);font-size:.9rem">Selecione um profissional e uma data.</div></div></div>
+        <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+          <label for="publicBookingWebsite">Deixe este campo vazio</label>
+          <input id="publicBookingWebsite" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <button id="btnConfirmarAgendamento" class="btn-confirmar-ag" onclick="confirmarAgendamentoPublico()">✅ Confirmar Agendamento</button>
         <div class="sucesso-msg" id="msgAgendamento" style="background:var(--rosa-claro);border-color:var(--rosa);color:#9d174d">
-          <strong>🎉 Agendamento confirmado!</strong>
-          <div id="resumoAg" style="margin-top:12px;background:#fff;padding:14px;border-radius:10px;text-align:left"></div></div>
-      </div>
-      <div class="tabela-wrap">
-        <h4>📋 Agendamentos <span class="contador" id="contadorAg" style="background:#fff;color:var(--rosa)">0</span></h4>
-        <table><thead><tr><th>Cliente</th><th>Telefone</th><th>Tipo</th><th>Profissional</th><th>Data</th><th>Horário</th><th>Status</th><th>Ação</th></tr></thead>
-        <tbody id="tabelaAgendamentos"></tbody></table>
+          <strong>🎉 Agendamento confirmado</strong>
+          <div id="resumoAg" style="margin-top:12px;background:#fff;padding:14px;border-radius:10px;text-align:left;white-space:pre-line"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -647,31 +784,19 @@
 <div class="modal-overlay" id="modal-cadastro">
   <div class="modal">
     <div class="modal-header">
-      <div><h2>🧑‍💼 Painel do Atendente</h2><p>Nível 1 — acesso total</p></div>
+      <div><h2>🧑‍💼 Painel da Clínica</h2><p>Resumo operacional, com respostas clínicas restritas</p></div>
       <button class="fechar" onclick="fecharModal('cadastro')">✕</button>
     </div>
     <div class="modal-body">
+      <button type="button" class="btn btn-primary" onclick="abrirEnvioFicha(this)">Enviar Ficha Anamnese</button>
       <div class="abas">
-        <button class="aba ativa" onclick="trocarAba('cadastro','enviar',this)">📤 Criar Ficha</button>
-        <button class="aba" onclick="trocarAba('cadastro','recebidas',this)">📋 Fichas <span class="badge" id="badge-cadastro">3</span></button>
-        <button class="aba" onclick="trocarAba('cadastro','agendamentos',this)">🗓️ Agendamentos <span class="badge" id="badge-ag">2</span></button>
+        <button class="aba ativa" onclick="trocarAba('cadastro','recebidas',this)">📋 Fichas <span class="badge" id="badge-cadastro">0</span></button>
+        <button class="aba" onclick="trocarAba('cadastro','agendamentos',this)">🗓️ Agendamentos <span class="badge" id="badge-ag">0</span></button>
       </div>
-      <div class="conteudo-aba ativo" id="cadastro-enviar">
-        <div class="enviar-box" style="background:linear-gradient(180deg,var(--azul-claro),#fff);border-color:var(--azul)">
-          <div class="icone-grande">📤</div>
-          <h3 style="color:var(--azul-escuro)">Criar Ficha para o Cliente</h3>
-          <div class="input-group"><label>📱 Telefone do Cliente</label>
-            <input type="tel" id="telefone-cad" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)"></div>
-          <button class="btn btn-primary" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">📤 Enviar Ficha Anamnese</button>
-          <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Ficha criada!</strong>
-            <div class="link-ficha" id="linkFicha-cad"></div>
-            <button class="btn btn-success" style="margin-top:10px;width:100%" onclick="copiarLink()">📋 Copiar Link</button></div>
-        </div>
-      </div>
-      <div class="conteudo-aba" id="cadastro-recebidas">
+      <div class="conteudo-aba ativo" id="cadastro-recebidas">
         <div class="fichas-header"><h3>📋 Fichas Preenchidas</h3>
           <select class="filtro" id="filtro-cad" onchange="renderizarFichas()"><option value="todas">Todas</option>
-          <option value="preenchida">Preenchidas</option><option value="confirmada">Confirmadas</option></select></div>
+          <option value="sent">Enviadas</option><option value="in_progress">Em preenchimento</option><option value="confirmed">Confirmadas</option></select></div>
         <div id="listaFichas-cad"></div>
       </div>
       <div class="conteudo-aba" id="cadastro-agendamentos">
@@ -680,6 +805,41 @@
           <tbody id="tabelaAgendamentosAdmin"></tbody></table>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-envio-ficha">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="intakeSenderTitle">
+    <div class="modal-header">
+      <h2 id="intakeSenderTitle">Enviar Ficha Anamnese</h2>
+      <button class="fechar" type="button" aria-label="Fechar envio de ficha" onclick="fecharModal('envio-ficha')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="enviar-box" style="background:linear-gradient(180deg,var(--azul-claro),#fff);border-color:var(--azul)">
+        <div class="input-group"><label for="cliente-ficha">👤 Cliente cadastrado na clínica</label>
+          <select id="cliente-ficha"></select></div>
+        <p class="hint" id="intakePhone" role="status"></p>
+        <button class="btn btn-primary" type="button" id="sendIntakeWhatsApp" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">Criar e Enviar Ficha</button>
+        <p class="hint" id="intakeSendStatus" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-fichas-cliente">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="clientAnamnesisTitle">
+    <div class="modal-header">
+      <div><h2 id="clientAnamnesisTitle">Ficha de Anamnese</h2><p id="clientAnamnesisName"></p></div>
+      <button class="fechar" type="button" aria-label="Fechar ficha de anamnese" onclick="fecharModal('fichas-cliente')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-campo" id="clientAnamnesisHistory" hidden>
+        <label for="clientAnamnesisChoice">Histórico de fichas</label>
+        <select id="clientAnamnesisChoice"></select>
+      </div>
+      <p id="clientAnamnesisStatus" class="hint" role="status"></p>
+      <div id="clientAnamnesisAnswers"></div>
     </div>
   </div>
 </div>
@@ -709,7 +869,9 @@
               <div class="dia-chip"><input type="checkbox" id="d_sex" value="SEX"><label for="d_sex">SEX</label></div>
               <div class="dia-chip"><input type="checkbox" id="d_sab" value="SÁB"><label for="d_sab">SÁB</label></div>
               <div class="dia-chip"><input type="checkbox" id="d_dom" value="DOM"><label for="d_dom">DOM</label></div>
-            </div></div>
+            </div>
+            <div id="profWorkdayDetails"></div>
+          </div></div>
           <div class="form-campo"><label>4️⃣ Horário de Trabalho</label>
             <div class="horario-pares"><input type="time" id="profHoraIni" value="08:00"><span>até</span><input type="time" id="profHoraFim" value="17:00"></div>
             <span class="hint">⏰ Expediente diário</span></div>
@@ -741,30 +903,41 @@
         <button class="aba" onclick="trocarAba('agenda-cliente','marcar',this)">📅 Marcar Consulta</button>
       </div>
       <div class="conteudo-aba ativo" id="agenda-cliente-ficha">
-        <div class="agenda-box"><h3>📋 Ficha — Eliane Amorzinho</h3>
-          <div class="ficha-card" style="border-color:var(--verde)">
-            <div class="ficha-topo"><div class="ficha-info"><h4>👤 Eliane Amorzinho</h4><div class="meta">🆔 ANM-7X9K2 • 📱 (61) 99151-5379</div></div>
-              <span class="status-tag confirmada">✅ Confirmada</span></div>
-            <div class="ficha-dados">
-              <div class="dado-item"><strong>Nascimento</strong><span>15/03/1958</span></div>
-              <div class="dado-item"><strong>CPF</strong><span>123.456.789-00</span></div>
-              <div class="dado-item"><strong>Alergias</strong><span>Nenhuma</span></div></div>
-            <div class="ficha-queixa"><strong>🩺 Queixa Principal</strong><p>Dores constantes na lombar e dificuldade para dormir.</p></div>
-            <button class="btn btn-success" style="width:100%;padding:14px">📄 Baixar Ficha em PDF</button>
-          </div></div>
+        <div class="agenda-box"><h3>📋 Ficha de Anamnese</h3>
+          <div id="clientPortalProfile" class="vazio-msg">Carregando cadastro...</div>
+          <h4 style="color:var(--azul-escuro);margin:18px 0 10px">Fichas confirmadas</h4>
+          <div id="clientPortalAnamneses" class="vazio-msg">Carregando fichas...</div>
+          <div id="clientPortalAnamnesisDetail"></div>
+        </div>
       </div>
       <div class="conteudo-aba" id="agenda-cliente-marcar">
         <div class="agenda-box"><h3>📅 Marcar Consulta</h3>
-          <div class="agenda-grid">
-            <div class="agenda-coluna"><h4>👨‍⚕️ Profissional</h4><div id="listaProfAgenda"></div></div>
-            <div class="agenda-coluna"><h4>🕐 Horários</h4>
-              <div class="info-exp" id="infoExpediente"></div>
-              <p style="color:var(--cinza);font-size:.9rem;margin-bottom:8px" id="profSelecionado">Selecione um profissional</p>
-              <div class="horarios" id="horariosDisp"><div style="color:var(--cinza);font-size:.9rem">👆 Aguardando…</div></div></div>
-          </div>
-          <button class="btn btn-primary" style="margin-top:18px;width:100%;padding:15px" onclick="confirmarAgendamento()">✅ Confirmar</button>
+          <div id="clientPortalAppointments" class="vazio-msg">Carregando agendamentos...</div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- CONTROLE DE COLABORADORES -->
+<div class="modal-overlay" id="modal-colaboradores">
+  <div class="modal" style="max-width:920px">
+    <div class="modal-header"><div><h2>👥 Controle de Colaboradores</h2><p>Equipe vinculada à clínica selecionada</p></div><button class="fechar" onclick="fecharModal('colaboradores')">✕</button></div>
+    <div class="modal-body">
+      <form id="collaboratorForm" class="form-prof azul ativo" onsubmit="salvarColaborador(event)">
+        <h3 id="collaboratorFormTitle">Cadastrar colaborador</h3>
+        <input type="hidden" id="collaboratorUserId">
+        <div class="form-grid">
+          <div class="form-campo"><label for="collaboratorName">Nome completo *</label><input id="collaboratorName" required maxlength="160"></div>
+          <div class="form-campo"><label for="collaboratorEmail">E-mail *</label><input type="email" id="collaboratorEmail" required maxlength="320"></div>
+          <div class="form-campo"><label for="collaboratorRole">Perfil *</label><select id="collaboratorRole" required><option value="attendant">Atendente</option><option value="professional">Profissional</option><option value="admin">Master Admin</option><option value="owner">Master Owner</option></select></div>
+        </div>
+        <p class="hint">Somente Master Owner pode conceder ou alterar perfis Master. Para nova conta, a credencial provisória é enviada ao e-mail quando habilitado em Desenvolvimento.</p>
+        <div class="form-acoes"><button type="submit" class="btn-salvar-prof">Salvar colaborador</button><button type="button" class="btn-cancelar" onclick="limparFormularioColaborador()">Limpar</button></div>
+      </form>
+      <div class="client-search"><label for="collaboratorSearch">Pesquisar por nome ou e-mail</label><div><input type="search" id="collaboratorSearch" maxlength="160" placeholder="Digite um nome ou e-mail"><button type="button" class="btn-novo azul" onclick="pesquisarColaboradores()">Pesquisar</button><button type="button" class="btn-cancelar" onclick="limparPesquisaColaboradores()">Limpar</button></div></div>
+      <div id="collaboratorStatus" class="hint" role="status"></div>
+      <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Credencial</th><th>Status</th><th>Ações</th></tr></thead><tbody id="collaboratorRows"></tbody></table></div>
     </div>
   </div>
 </div>
@@ -777,21 +950,15 @@
       <button class="fechar" onclick="fecharModal('agenda-profissional')">✕</button>
     </div>
     <div class="modal-body">
-      <div class="prof-agenda-box"><h3>📆 Semana de 22 a 28/12/2026</h3>
-        <div class="semana-grid">
-          <div class="dia-semana livre"><strong>SEG</strong><span>22</span></div>
-          <div class="dia-semana ocupado"><strong>TER</strong><span>23</span></div>
-          <div class="dia-semana livre"><strong>QUA</strong><span>24</span></div>
-          <div class="dia-semana ocupado"><strong>QUI</strong><span>25</span></div>
-          <div class="dia-semana livre"><strong>SEX</strong><span>26</span></div>
-          <div class="dia-semana livre"><strong>SÁB</strong><span>27</span></div>
-          <div class="dia-semana" style="background:#fee2e2;border:2px solid var(--vermelho)"><strong>DOM</strong><span>28</span></div>
+      <div class="prof-agenda-box">
+        <div class="form-grid">
+          <div class="form-campo"><label>👨‍⚕️ Profissional</label><select id="profAgendaSel" onchange="renderizarAgendaProfissional()"></select></div>
+          <div class="form-campo"><label>📅 Semana a partir de</label><input type="date" id="profAgendaData" onchange="renderizarAgendaProfissional()"></div>
         </div>
+        <h3 id="profAgendaTitulo">📆 Agenda da semana</h3>
+        <div class="semana-grid" id="profAgendaWeek"></div>
         <h4 style="color:var(--verde);margin:16px 0 10px">📋 Próximas Consultas</h4>
-        <div class="consulta-item"><div><span class="cliente">👤 Eliane Amorzinho</span><br><small style="color:var(--cinza)">🩺 Avaliação • Fisioterapia</small></div>
-          <div style="text-align:right"><span class="hora">🕐 Ter 23/12 - 09:00</span><br><small style="color:var(--verde)">✅ Confirmada</small></div></div>
-        <div class="consulta-item"><div><span class="cliente">👤 João da Silva</span><br><small style="color:var(--cinza)">🔄 Retorno • Geriatria</small></div>
-          <div style="text-align:right"><span class="hora">🕐 Ter 23/12 - 14:00</span><br><small style="color:var(--laranja)">⏳ Pendente</small></div></div>
+        <div id="profAgendaConsultas" class="vazio-msg">Carregando agenda autorizada…</div>
       </div>
     </div>
   </div>
@@ -800,49 +967,24 @@
 <div class="toast" id="toast"></div>
 
 <footer>
-  <p>© 2026 <strong>MedFicha</strong> • 7 Módulos • Níveis de Acesso • Feito com 💙 no Brasil</p>
+  <p>© 2026 <strong>MedFicha</strong> • Desenvolvimento • Não usar dados reais nesta etapa</p>
 </footer>
 
 <script>
   // ===== ESTADO =====
-  let papel = sessionStorage.getItem('medficha_papel') || null; // 'atendente' | 'cliente'
+  let papel = null;
   let agendamentoAtual = { tipo:null, profId:null, horario:null };
-
-  // ===== MOCK =====
-  let fichas=[
-    {id:'ANM-7X9K2',telefone:'(61) 99151-5379',nome:'Eliane Amorzinho',nascimento:'15/03/1958',cpf:'123.456.789-00',queixa:'Dores na lombar.',alergias:'Nenhuma',status:'preenchida',criado_em:'21/12/2026 10:34',salva:false},
-    {id:'ANM-3M8P1',telefone:'(61) 98888-7777',nome:'João da Silva',nascimento:'22/07/1965',cpf:'987.654.321-00',queixa:'Falta de ar.',alergias:'Dipirona',status:'preenchida',criado_em:'21/12/2026 09:12',salva:false},
-    {id:'ANM-5R2T9',telefone:'(61) 97777-6666',nome:'Maria das Graças',nascimento:'08/11/1952',cpf:'456.789.123-00',queixa:'Tonturas.',alergias:'Nenhuma',status:'confirmada',criado_em:'20/12/2026 16:48',salva:true}
-  ];
-  let profissionais = JSON.parse(localStorage.getItem('profissionais')||'null') || [
-    {id:'P1',nome:'Dr. Carlos Silva',telefone:'(61) 99999-0001',dias:['SEG','TER','QUA','QUI','SEX'],expediente:'08:00 às 17:00',intervalo:'12:00 às 13:00',horaIni:'08:00',horaFim:'17:00',intIni:'12:00',intFim:'13:00'},
-    {id:'P2',nome:'Dra. Ana Souza',telefone:'(61) 99999-0002',dias:['SEG','QUA','SEX'],expediente:'09:00 às 18:00',intervalo:'13:00 às 14:00',horaIni:'09:00',horaFim:'18:00',intIni:'13:00',intFim:'14:00'}
-  ];
-  let clientes = JSON.parse(localStorage.getItem('clientes')||'null') || [
-    {id:'C1',nome:'Eliane Amorzinho',telefone:'(61) 99151-5379',nascimento:'15/03/1958',cpf:'123.456.789-00',genero:'Feminino'},
-    {id:'C2',nome:'João da Silva',telefone:'(61) 98888-7777',nascimento:'22/07/1965',cpf:'987.654.321-00',genero:'Masculino'}
-  ];
-  let agendamentos = JSON.parse(localStorage.getItem('agendamentos')||'null') || [
-    {id:'AG1',cliente:'Eliane Amorzinho',telefone:'(61) 99151-5379',tipo:'Avaliação',profissional:'Dr. Carlos Silva',data:'2026-12-23',horario:'09:00',status:'confirmado'},
-    {id:'AG2',cliente:'João da Silva',telefone:'(61) 98888-7777',tipo:'Retorno',profissional:'Dr. Carlos Silva',data:'2026-12-23',horario:'14:00',status:'pendente'}
-  ];
-  const salvar=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+  let fichas = [];
+  let profissionais = [];
+  let clientes = [];
+  let agendamentos = [];
+  const salvar = () => {};
+  const backendUnavailable = () => mostrarToast('API ainda não conectada. Não salve dados pessoais neste protótipo.', 'vermelho');
   const pm=h=>{const[a,b]=h.split(':').map(Number);return a*60+b;};
 
   // ===== LOGIN / NÍVEIS =====
-  function fazerLogin(){
-    const u=document.getElementById('loginUser').value.trim(), s=document.getElementById('loginPass').value;
-    if(u==='admin'&&s==='medficha') papel='atendente';
-    else if(u==='cliente'&&s==='123') papel='cliente';
-    else{ mostrarToast('❌ Usuário ou senha inválidos!','vermelho'); return; }
-    sessionStorage.setItem('medficha_papel',papel);
-    fecharModal('login'); atualizarAcesso();
-    mostrarToast(papel==='atendente'?'🔓 Login Atendente — acesso total!':'👁️ Login Cliente — somente leitura.','azul');
-  }
-  function sair(){
-    papel=null; sessionStorage.removeItem('medficha_papel');
-    atualizarAcesso(); mostrarToast('🔒 Sessão encerrada.','vermelho');
-  }
+  function fazerLogin(){backendUnavailable();}
+  function sair(){papel=null;atualizarAcesso();backendUnavailable();}
   function atualizarAcesso(){
     const btnNav=document.getElementById('btnLoginNav'), btnSair=document.getElementById('btnSair'), btnMF=document.getElementById('btnMinhaFicha');
     if(papel==='atendente'){
@@ -896,23 +1038,10 @@
   }
 
   // ===== FICHA PÚBLICA / ATENDENTE =====
-  function gerarFichaPublica(){
-    const tel=document.getElementById('telPublico').value;
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    const c='ANM-'+Math.random().toString(36).substring(2,7).toUpperCase();
-    document.getElementById('linkPublica').textContent='https://medficha.vercel.app/ficha/'+c;
-    document.getElementById('msgPublica').classList.add('ativo');
-    mostrarToast('✅ Ficha '+c+' gerada!');
-  }
-  function enviarFicha(){
-    const tel=document.getElementById('telefone-cad').value;
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    const c='ANM-'+Math.random().toString(36).substring(2,7).toUpperCase();
-    document.getElementById('linkFicha-cad').textContent='https://medficha.vercel.app/ficha/'+c;
-    document.getElementById('msgSucesso-cad').classList.add('ativo');
-    mostrarToast('✅ Ficha criada: '+c);
-  }
-  function copiarLink(){navigator.clipboard.writeText(document.getElementById('linkFicha-cad').textContent).then(()=>mostrarToast('📋 Copiado!'));}
+  function gerarFichaPublica(){backendUnavailable();}
+
+  function enviarFicha(){backendUnavailable();}
+
   function renderizarFichas(){
     const f=document.getElementById('filtro-cad').value;
     const l=document.getElementById('listaFichas-cad');
@@ -927,31 +1056,14 @@
           <div class="dado-item"><strong>Alergias</strong><span>${x.alergias}</span></div></div>
         <div class="ficha-queixa"><strong>🩺 Queixa</strong><p>${x.queixa}</p></div>
         <div class="ficha-acoes"><button class="btn-salvar" onclick="salvarFicha('${x.id}')">${x.salva?'✅ Salvo':'💾 Salvar'}</button>
-        <button class="btn-pdf" onclick="mostrarToast('📄 Gerando PDF...')">📄 PDF</button></div>
+        <button class="btn-pdf" onclick="backendUnavailable()">📄 PDF</button></div>
       </div>`).join('');
   }
-  function salvarFicha(id){const f=fichas.find(x=>x.id===id);f.salva=true;f.status='confirmada';renderizarFichas();
-    document.getElementById('badge-cadastro').textContent=fichas.filter(x=>!x.salva).length;mostrarToast('✅ Ficha salva!');}
+  function salvarFicha(){backendUnavailable();}
 
-  // ===== CRUD CLIENTES (NÍVEL 1) =====
-  function novoCliente(){
-    document.getElementById('formCli').classList.add('ativo');
-    document.getElementById('formCliTitulo').textContent='➕ Cadastrar Novo Cliente';
-    ['cliId','cliNome','cliTel','cliCpf'].forEach(i=>document.getElementById(i).value='');
-    document.getElementById('cliNasc').value=''; document.getElementById('cliGenero').value='';
-  }
   function cancelarCli(){document.getElementById('formCli').classList.remove('ativo');}
-  function salvarCliente(){
-    const nome=document.getElementById('cliNome').value.trim(),tel=document.getElementById('cliTel').value.trim(),
-    nasc=document.getElementById('cliNasc').value,cpf=document.getElementById('cliCpf').value.trim(),
-    gen=document.getElementById('cliGenero').value,idE=document.getElementById('cliId').value;
-    if(!nome){alert('⚠️ Informe o nome!');return;}
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    const r={id:idE||'C'+Date.now(),nome,telefone:tel,nascimento:nasc||'—',cpf:cpf||'—',genero:gen||'—'};
-    if(idE){const ix=clientes.findIndex(c=>c.id===idE);if(ix>=0)clientes[ix]=r;mostrarToast('✏️ Cliente atualizado!','azul');}
-    else{clientes.push(r);mostrarToast('✅ Cliente cadastrado!','azul');}
-    salvar('clientes',clientes); renderizarClientes(); cancelarCli();
-  }
+  function salvarCliente(){backendUnavailable();}
+
   function editarCliente(id){
     const c=clientes.find(x=>x.id===id);if(!c)return;
     document.getElementById('formCli').classList.add('ativo');
@@ -961,12 +1073,8 @@
     document.getElementById('cliGenero').value=c.genero;
     if(c.nascimento!=='—'){const[a,b,d]=c.nascimento.split('/');document.getElementById('cliNasc').value=d+'-'+b+'-'+a;}
   }
-  function excluirCliente(id){
-    const c=clientes.find(x=>x.id===id);
-    if(!confirm('🗑️ Excluir o cliente "'+c.nome+'"?'))return;
-    clientes=clientes.filter(x=>x.id!==id);
-    salvar('clientes',clientes); renderizarClientes(); mostrarToast('🗑️ Cliente excluído.','vermelho');
-  }
+  function excluirCliente(){backendUnavailable();}
+
   function renderizarClientes(){
     const tb=document.getElementById('tabelaCli');
     document.getElementById('contadorCli').textContent=clientes.length;
@@ -1019,33 +1127,8 @@
     document.querySelectorAll('#horariosAg .horario').forEach(x=>x.classList.remove('selecionado'));
     el.classList.add('selecionado'); agendamentoAtual.horario=h;
   }
-  function confirmarAgendamentoPublico(){
-    const nome=document.getElementById('agNome').value.trim(),tel=document.getElementById('agTel').value.trim(),data=document.getElementById('agData').value;
-    if(!nome){alert('⚠️ Informe seu nome!');return;}
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    if(!agendamentoAtual.tipo){alert('⚠️ Selecione o tipo de consulta!');return;}
-    if(!agendamentoAtual.profId){alert('⚠️ Selecione o profissional!');return;}
-    if(!data){alert('⚠️ Selecione a data!');return;}
-    if(!agendamentoAtual.horario){alert('⚠️ Selecione o horário!');return;}
-    const p=profissionais.find(x=>x.id===agendamentoAtual.profId);
-    agendamentos.push({id:'AG'+Date.now(),cliente:nome,telefone:tel,tipo:agendamentoAtual.tipo,profissional:p.nome,data,horario:agendamentoAtual.horario,status:'confirmado'});
-    salvar('agendamentos',agendamentos);
-    const df=new Date(data+'T12:00:00').toLocaleDateString('pt-BR');
-    document.getElementById('resumoAg').innerHTML=`
-      <div class="resumo-linha"><strong>👤 Cliente:</strong><span>${nome}</span></div>
-      <div class="resumo-linha"><strong>🩺 Tipo:</strong><span>${agendamentoAtual.tipo}</span></div>
-      <div class="resumo-linha"><strong>👨‍⚕️ Profissional:</strong><span>${p.nome}</span></div>
-      <div class="resumo-linha"><strong>📅 Data:</strong><span>${df}</span></div>
-      <div class="resumo-linha"><strong>🕐 Horário:</strong><span>${agendamentoAtual.horario}</span></div>`;
-    document.getElementById('msgAgendamento').classList.add('ativo');
-    renderizarTabelaAgendamentos(); renderizarAgendamentosAdmin();
-    mostrarToast('🎉 Agendamento confirmado!','rosa');
-    agendamentoAtual={tipo:null,profId:null,horario:null};
-    document.getElementById('agNome').value='';document.getElementById('agTel').value='';document.getElementById('agData').value='';
-    document.querySelectorAll('.tipo-card,.prof-card').forEach(c=>c.classList.remove('selecionado'));
-    document.getElementById('horariosAg').innerHTML='<div style="color:var(--cinza);font-size:.9rem">👆 Selecione profissional e data…</div>';
-    document.getElementById('infoExpAg').classList.remove('ativo');
-  }
+  function confirmarAgendamentoPublico(){backendUnavailable();}
+
   function renderizarTabelaAgendamentos(){
     const tb=document.getElementById('tabelaAgendamentos');
     document.getElementById('contadorAg').textContent=agendamentos.length;
@@ -1060,12 +1143,8 @@
         <td><span class="status-ag ${a.status}">${a.status==='confirmado'?'✅ Confirmado':'⏳ Pendente'}</span></td>
         <td><button class="btn-cancelar-ag" onclick="cancelarAgendamento('${a.id}')">🗑️ Cancelar</button></td></tr>`;}).join('');
   }
-  function cancelarAgendamento(id){
-    if(!confirm('🗑️ Cancelar este agendamento?'))return;
-    agendamentos=agendamentos.filter(a=>a.id!==id);
-    salvar('agendamentos',agendamentos);
-    renderizarTabelaAgendamentos(); renderizarAgendamentosAdmin(); mostrarToast('🗑️ Cancelado.','vermelho');
-  }
+  function cancelarAgendamento(){backendUnavailable();}
+
   function renderizarAgendamentosAdmin(){
     const tb=document.getElementById('tabelaAgendamentosAdmin');
     const b=document.getElementById('badge-ag'); if(b)b.textContent=agendamentos.length;
@@ -1091,22 +1170,8 @@
     document.querySelectorAll('#diasCheck input').forEach(c=>c.checked=false);
   }
   function cancelarForm(){document.getElementById('formProf').classList.remove('ativo');}
-  function salvarProfissional(){
-    const nome=document.getElementById('profNome').value.trim(),tel=document.getElementById('profTel').value.trim(),
-    ini=document.getElementById('profHoraIni').value,fim=document.getElementById('profHoraFim').value,
-    iI=document.getElementById('profIntIni').value,iF=document.getElementById('profIntFim').value,
-    dias=[...document.querySelectorAll('#diasCheck input:checked')].map(c=>c.value),idE=document.getElementById('profId').value;
-    if(!nome){alert('⚠️ Informe o nome!');return;}
-    if(tel.replace(/\D/g,'').length<10){alert('⚠️ Telefone inválido!');return;}
-    if(!dias.length){alert('⚠️ Selecione ao menos um dia!');return;}
-    if(fim<=ini){alert('⚠️ Horário final deve ser maior que o inicial!');return;}
-    if(!iI||!iF||iF<=iI){alert('⚠️ Intervalo inválido!');return;}
-    if(pm(iI)<pm(ini)||pm(iF)>pm(fim)){alert('⚠️ O intervalo deve estar DENTRO do expediente!');return;}
-    const r={id:idE||'P'+Date.now(),nome,telefone:tel,dias,expediente:ini+' às '+fim,intervalo:iI+' às '+iF,horaIni:ini,horaFim:fim,intIni:iI,intFim:iF};
-    if(idE){const ix=profissionais.findIndex(p=>p.id===idE);if(ix>=0)profissionais[ix]=r;mostrarToast('✏️ Atualizado!','roxo');}
-    else{profissionais.push(r);mostrarToast('✅ Cadastrado!','roxo');}
-    salvar('profissionais',profissionais); renderizarProfissionais(); cancelarForm();
-  }
+  function salvarProfissional(){backendUnavailable();}
+
   function editarProfissional(id){
     const p=profissionais.find(x=>x.id===id);if(!p)return;
     document.getElementById('formProf').classList.add('ativo');
@@ -1117,12 +1182,8 @@
     document.getElementById('profIntFim').value=p.intFim;
     document.querySelectorAll('#diasCheck input').forEach(c=>c.checked=p.dias.includes(c.value));
   }
-  function excluirProfissional(id){
-    const p=profissionais.find(x=>x.id===id);
-    if(!confirm('🗑️ Excluir "'+p.nome+'"?'))return;
-    profissionais=profissionais.filter(x=>x.id!==id);
-    salvar('profissionais',profissionais); renderizarProfissionais(); mostrarToast('🗑️ Excluído.','vermelho');
-  }
+  function excluirProfissional(){backendUnavailable();}
+
   function renderizarProfissionais(){
     const tb=document.getElementById('tabelaProf');
     document.getElementById('contadorProf').textContent=profissionais.length;
@@ -1157,11 +1218,8 @@
       s.bloq?'<div class="horario intervalo">'+s.h+' 🍽️</div>':'<div class="horario" onclick="selecionarHorario(this)">'+s.h+'</div>').join('');
   }
   function selecionarHorario(el){document.querySelectorAll('.horario').forEach(h=>h.classList.remove('selecionado'));el.classList.add('selecionado');}
-  function confirmarAgendamento(){
-    const h=document.querySelector('#horariosDisp .horario.selecionado');
-    if(!document.getElementById('profSelecionado').textContent.includes('✅')||!h){alert('⚠️ Selecione profissional e horário!');return;}
-    mostrarToast('✅ Consulta agendada para '+h.textContent+'!');setTimeout(()=>fecharModal('agenda-cliente'),1400);
-  }
+  function confirmarAgendamento(){backendUnavailable();}
+
 
   function mostrarToast(msg,tipo){const t=document.getElementById('toast');t.textContent=msg;t.className='toast ativo'+(tipo?' '+tipo:'');setTimeout(()=>t.classList.remove('ativo'),3000);}
   const obs=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('visivel');}),{threshold:.1});
@@ -1170,5 +1228,9 @@
 
   atualizarAcesso(); renderizarProfissionais();
 </script>
+<script>window.MEDFICHA_API_BASE = "https://medficha-api-desenvolvimento.up.railway.app";</script>
+<script src="questionnaire-voice.js"></script>
+<script src="frontend.js"></script>
 </body>
 </html>
+

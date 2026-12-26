@@ -1,0 +1,5 @@
+-e .
+
+# Runtime dependencies are also declared in pyproject.toml. Railpack's pip
+# provider discovers requirements.txt, so this file installs the project and
+# its dependencies into the runtime image.
