@@ -7,7 +7,8 @@
   let passwordResetToken = null;
   let pendingClientDeactivationId = null;
   let clientSearchVersion = 0, lastSavedClient = null;
-  let intakeReturnFocus = null, intakeLinkVersion = 0, intakeRecipient = null;
+  let intakeReturn = null, intakeLinkVersion = 0, intakeRecipient = null;
+  let clientAnamnesis = null;
   const intakeDevelopmentOrigin = "https://medficha-git-development-carlos-roberto1.vercel.app";
   let publicAppointment = {professionalId:null,startTime:null};
 
@@ -156,7 +157,7 @@
   }
 
   function allowed(id) {
-    const rules = {cadastro:["owner","admin","attendant"],clientes:["owner","admin","attendant"],profissional:["owner","admin"],"agenda-profissional":["owner","admin","professional"],"agendar-publico":["owner","admin","attendant"],"agenda-cliente":["client"],colaboradores:["owner","admin"]};
+    const rules = {cadastro:["owner","admin","attendant"],"envio-ficha":["owner","admin","attendant"],"fichas-cliente":["owner","admin","attendant"],clientes:["owner","admin","attendant"],profissional:["owner","admin"],"agenda-profissional":["owner","admin","professional"],"agendar-publico":["owner","admin","attendant"],"agenda-cliente":["client"],colaboradores:["owner","admin"]};
     return Boolean(clinic && (!rules[id] || rules[id].includes(role)));
   }
   function syncAccess() {
@@ -181,7 +182,7 @@
     if (!token || clinicList.length < 2) { if (wrap) wrap.remove(); return; }
     if (!wrap) { wrap = document.createElement("div"); wrap.id = "clinicPickerWrap"; wrap.style.cssText = "display:flex;align-items:center;gap:6px;margin:0 auto 0 18px;color:var(--azul-escuro);font-weight:700"; wrap.innerHTML = '<label for="clinicPicker">Clínica</label><select id="clinicPicker"></select>'; nav.insertBefore(wrap, nav.querySelector(".nav-links")); }
     const select = document.getElementById("clinicPicker"); select.innerHTML = clinicList.map(m => '<option value="' + esc(m.clinic_id) + '">' + esc(m.clinic_name) + " · " + esc(m.role) + "</option>").join(""); select.value = clinic.clinic_id;
-    select.onchange = async () => { resetClientModule(); clearIntakeSender(); intakeReturnFocus = null; clinic = clinicList.find(m => m.clinic_id === select.value); role = clinic.role; syncAccess(); try { await loadData(); } catch (e) { toast(e.message,"vermelho"); } };
+    select.onchange = async () => { resetClientModule(); closeClientSubflows(); clinic = clinicList.find(m => m.clinic_id === select.value); role = clinic.role; syncAccess(); try { await loadData(); } catch (e) { toast(e.message,"vermelho"); } };
   }
   async function login() {
     const box = document.getElementById("loginError"), emailInput=document.getElementById("loginUser"), passwordInput=document.getElementById("loginPass");
@@ -203,7 +204,7 @@
   async function logout(notify) {
     const old = token; token = null;
     if (old) try { await fetch(apiBase + "/api/v1/auth/logout", {method:"POST",headers:{Authorization:"Bearer " + old}}); } catch (_) {}
-    user=null;clinicList=[];clinic=null;role=null;clients=[];resetClientModule();clearIntakeSender();intakeReturnFocus=null;professionals=[];appointments=[];anamneses=[];syncAccess();renderClients();renderProfessionals();
+    user=null;clinicList=[];clinic=null;role=null;clients=[];resetClientModule();closeClientSubflows();professionals=[];appointments=[];anamneses=[];syncAccess();renderClients();renderProfessionals();
     if (notify !== false) toast("Sessão encerrada.","azul");
   }
   async function loadData() {
@@ -248,7 +249,7 @@
   function clientCompletenessMarkup(client){const missing=Array.isArray(client.missing_required_fields)?client.missing_required_fields:[];if(client.profile_complete===true||!missing.length)return"";const labels=missing.map(key=>clientApiFieldMap[key]?.label||key);return'<br><small class="client-incomplete">Cadastro pendente. Revise: '+esc(labels.join(", "))+"</small>";}
   function renderClients() {
     const body=document.getElementById("tabelaCli");if(!body)return;document.getElementById("contadorCli").textContent=String(clientSearchTerm?clientSearchResults.length:0);
-    body.innerHTML=clientSearchTerm&&clientSearchResults.length?clientSearchResults.map(c=>'<tr><td class="cel-nome">👤 '+esc(c.full_name)+clientCompletenessMarkup(c)+'</td><td>'+esc(c.phone||"—")+'</td><td>'+esc(dateLabel(c.birth_date))+'</td><td>'+esc(c.cpf||"—")+'</td><td>'+esc(c.gender||"—")+'</td><td>'+(c.is_active?'<button class="btn-editar" onclick="editarCliente(\''+esc(c.id)+'\')">Editar</button> <button class="btn-editar" onclick="abrirEnvioFicha(this,\''+esc(c.id)+'\')">Enviar ficha</button> <button class="btn-excluir" onclick="excluirCliente(\''+esc(c.id)+'\')">Inativar</button>':"Inativo")+'</td></tr>').join(""):clientSearchTerm?'<tr><td colspan="6"><div class="vazio-msg">Nenhum cliente corresponde a esta pesquisa.</div></td></tr>':'<tr><td colspan="6"><div class="vazio-msg">Pesquise por nome, CPF ou telefone para ver resultados.</div></td></tr>';
+    body.innerHTML=clientSearchTerm&&clientSearchResults.length?clientSearchResults.map(c=>'<tr><td class="cel-nome">👤 '+esc(c.full_name)+clientCompletenessMarkup(c)+'</td><td>'+esc(c.phone||"—")+'</td><td>'+esc(dateLabel(c.birth_date))+'</td><td>'+esc(c.cpf||"—")+'</td><td>'+esc(c.gender||"—")+'</td><td>'+(c.is_active?'<button class="btn-editar" onclick="editarCliente(\''+esc(c.id)+'\')">Editar</button> <button class="btn-editar" onclick="visualizarFichaCliente(this,\''+esc(c.id)+'\')">Visualizar Ficha</button> <button class="btn-excluir" onclick="excluirCliente(\''+esc(c.id)+'\')">Inativar</button>':"Inativo")+'</td></tr>').join(""):clientSearchTerm?'<tr><td colspan="6"><div class="vazio-msg">Nenhum cliente corresponde a esta pesquisa.</div></td></tr>':'<tr><td colspan="6"><div class="vazio-msg">Pesquise por nome, CPF ou telefone para ver resultados.</div></td></tr>';
   }
   function clearClientFieldErrors(){
     const form=document.getElementById("formCli");if(!form)return;
@@ -302,22 +303,121 @@
     clientSearchTerm=term;clientSearchResults=[];renderClients();
     try{const results=await request(clinicPath()+"/clients?search="+encodeURIComponent(term));if(version===clientSearchVersion&&document.getElementById("clienteBusca").value.trim()===term){clientSearchResults=results||[];renderClients();}}catch(e){if(version===clientSearchVersion)toast(e.message,"vermelho");}
   }
-  function openIntakeSender(trigger, clientId) {
-    if (!token || !allowed("cadastro")) return;
-    const registry = document.getElementById("modal-clientes");
-    if (!registry.classList.contains("ativo")) return;
-    const selection = clientId || document.getElementById("cliId").value || lastSavedClient?.id;
+  function restoreClientSubflow(origin) {
+    if (!origin || !token || !allowed(origin.id)) return;
+    document.getElementById("modal-" + origin.id).classList.add("ativo");
+    document.body.style.overflow = "hidden";
+    (origin.trigger?.isConnected ? origin.trigger : document.getElementById("clienteBusca")).focus();
+  }
+
+  function openIntakeSender(trigger) {
+    if (!token || !allowed("envio-ficha")) return;
+    const origin = ["clientes", "cadastro"].find(id => document.getElementById("modal-" + id).classList.contains("ativo"));
+    if (!origin) return;
+    const selection = origin === "clientes" ? document.getElementById("cliId").value || lastSavedClient?.id : null;
     clearIntakeSender();
-    intakeReturnFocus = trigger || document.getElementById("openClientIntake");
-    registry.classList.remove("ativo");
-    window.abrirModal("cadastro");
+    intakeReturn = {id: origin, trigger};
+    document.getElementById("modal-" + origin).classList.remove("ativo");
+    window.abrirModal("envio-ficha");
     fillClients();
     const select = document.getElementById("cliente-ficha");
     if (selection) select.value = selection;
     if (!select.value) select.value = "";
     updateIntakeRecipient();
-    document.querySelector("#modal-cadastro .abas .aba").click();
     select.focus();
+  }
+
+  function clearClientAnamnesis() {
+    clientAnamnesis = null;
+    document.getElementById("clientAnamnesisName").textContent = "";
+    document.getElementById("clientAnamnesisStatus").textContent = "";
+    document.getElementById("clientAnamnesisAnswers").replaceChildren();
+    document.getElementById("clientAnamnesisHistory").hidden = true;
+    document.getElementById("clientAnamnesisChoice").replaceChildren();
+  }
+
+  function closeClientSubflows() {
+    intakeReturn = null;
+    window.fecharModal("envio-ficha");
+    if (clientAnamnesis) {
+      clearClientAnamnesis();
+      window.fecharModal("fichas-cliente");
+    }
+    if (document.querySelector(".modal-overlay.ativo")) document.body.style.overflow = "hidden";
+  }
+
+  async function openClientAnamnesis(trigger, clientId) {
+    if (!token || !allowed("fichas-cliente")) return;
+    const registry = document.getElementById("modal-clientes");
+    const client = clientSearchResults.find(value => value.id === clientId);
+    if (!registry.classList.contains("ativo") || !client) return;
+    clearClientAnamnesis();
+    const state = {
+      id:"clientes", trigger, clientId, path:clinicPath() + "/clients/" + encodeURIComponent(clientId) + "/anamneses",
+      selection:0
+    };
+    clientAnamnesis = state;
+    registry.classList.remove("ativo");
+    window.abrirModal("fichas-cliente");
+    document.querySelector("#modal-fichas-cliente .fechar").focus();
+    document.getElementById("clientAnamnesisName").textContent = client.full_name;
+    const status = document.getElementById("clientAnamnesisStatus");
+    status.textContent = "Carregando histórico…";
+    try {
+      const history = await request(state.path);
+      if (clientAnamnesis !== state) return;
+      if (!history.length) {
+        status.textContent = "Este cliente ainda não possui ficha de anamnese disponível.";
+        return;
+      }
+      const labels = {draft:"Rascunho", sent:"Link criado", in_progress:"Em preenchimento", confirmed:"Confirmada", revoked:"Revogada"};
+      const choice = document.getElementById("clientAnamnesisChoice");
+      choice.replaceChildren(...history.map(item => new Option(
+        new Date(item.confirmed_at || item.created_at).toLocaleString("pt-BR", {timeZone:clinic.timezone_name}) +
+        " · Versão " + item.questionnaire_version + " · " + (labels[item.status] || item.status), item.id
+      )));
+      const latestWithAnswers = history.find(item => item.status === "confirmed" || item.status === "in_progress");
+      if (latestWithAnswers) choice.value = latestWithAnswers.id;
+      document.getElementById("clientAnamnesisHistory").hidden = false;
+      await readClientAnamnesis(choice.value);
+    } catch (error) {
+      if (clientAnamnesis === state) status.textContent = error.message;
+    }
+  }
+
+  async function readClientAnamnesis(anamnesisId) {
+    const state = clientAnamnesis;
+    if (!state || !anamnesisId) return;
+    const selection = ++state.selection;
+    const status = document.getElementById("clientAnamnesisStatus");
+    const host = document.getElementById("clientAnamnesisAnswers");
+    host.replaceChildren();
+    status.textContent = "Carregando ficha…";
+    try {
+      const record = await request(state.path + "/" + encodeURIComponent(anamnesisId));
+      if (clientAnamnesis !== state || state.selection !== selection) return;
+      if (record.client_id !== state.clientId || record.id !== anamnesisId) throw new Error("Ficha não encontrada.");
+      for (const section of record.questionnaire_schema.sections || []) {
+        const block = document.createElement("section");
+        block.className = "client-anamnesis-section";
+        const title = document.createElement("h3");
+        title.textContent = section.title;
+        const answers = document.createElement("dl");
+        for (const question of section.questions || []) {
+          const label = document.createElement("dt");
+          const response = document.createElement("dd");
+          label.textContent = question.text;
+          const value = record.answers?.[question.id];
+          response.textContent = question.type === "date" && value ? dateLabel(value) : answerLabel(value);
+          answers.append(label, response);
+        }
+        block.append(title, answers);
+        host.appendChild(block);
+      }
+      status.textContent = "Ficha disponível para consulta.";
+    } catch (error) {
+      if (clientAnamnesis === state && state.selection === selection) status.textContent = error.message;
+    }
   }
   function openManualClient(){newClient();}
   function deactivateClient(id){pendingClientDeactivationId=id;const modal=document.getElementById("modal-inativar-cliente");if(!modal)return;modal.classList.add("ativo");modal.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";document.getElementById("confirmClientDeactivate").focus();}
@@ -664,7 +764,7 @@
     target.innerHTML=rows.length?rows.map(a=>{const view=appointmentLabel(a);return '<div class="consulta-item"><span class="cliente">'+esc(a.client_name)+' · '+esc(a.appointment_type)+'</span><span class="hora">'+esc(view.display)+' às '+esc(view.time)+' · '+esc(a.status)+"</span></div>";}).join(""):"Nenhuma consulta nesta semana.";
   }
   function prepareWeek(){const input=document.getElementById("profAgendaData");if(input&&!input.value)input.value=new Date().toISOString().slice(0,10);renderWeek();}
-  const publicFunctions={fazerLogin:login,sair:logout,salvarCadastroPublico:savePublicClient,editarCadastroPublico:editPublicClientReview,novoCliente:newClient,cancelarCli:()=>document.getElementById("formCli").classList.remove("ativo"),salvarCliente:saveClient,editarCliente:editClient,excluirCliente:deactivateClient,cancelarInativacaoCliente:cancelClientDeactivation,confirmarInativacaoCliente:confirmClientDeactivation,procurarClientes:searchClients,limparPesquisaCliente:clearClientSearch,abrirEnvioFicha:openIntakeSender,cadastrarClienteManual:openManualClient,alternarSenha:togglePassword,abrirRecuperacaoSenha:openPasswordRecovery,solicitarRedefinicaoSenha:requestPasswordReset,confirmarRedefinicaoSenha:confirmPasswordReset,novoProfissional:newProfessional,cancelarForm:()=>document.getElementById("formProf").classList.remove("ativo"),salvarProfissional:saveProfessional,editarProfissional:editProfessional,excluirProfissional:deactivateProfessional,selecionarTipo:selectType,selecionarProfAg:selectProfessional,selecionarHorarioAg:chooseSlot,atualizarHorariosAg:updateSlots,confirmarAgendamentoPublico:createAppointment,cancelarAgendamento:cancelAppointment,enviarFicha:createIntakeLink,copiarLink:copyLink,verFicha:viewAnamnesis,salvarAnamnesePublica:saveAnswers,confirmarAnamnesePublica:confirmIntake,revisarAnamnesePublica:reviewIntake,editarRespostasAnamnese:editIntakeAnswers,renderizarFichas:renderAnamneses,renderizarAgendaProfissional:renderWeek,gerarFichaPublica:()=>intakeToken?loadIntake():toast("Abra o link individual da clínica.","azul"),salvarFicha:()=>toast("A ficha é gravada pela API após confirmação.","azul"),confirmarAgendamento:()=>toast("É necessário acesso autenticado da equipe.","vermelho"),atualizarListaProfAgenda:()=>toast("Portal cliente não habilitado nesta etapa.","azul"),selecionarHorario:()=>toast("Portal cliente não habilitado nesta etapa.","azul")};
+  const publicFunctions={fazerLogin:login,sair:logout,salvarCadastroPublico:savePublicClient,editarCadastroPublico:editPublicClientReview,novoCliente:newClient,cancelarCli:()=>document.getElementById("formCli").classList.remove("ativo"),salvarCliente:saveClient,editarCliente:editClient,excluirCliente:deactivateClient,cancelarInativacaoCliente:cancelClientDeactivation,confirmarInativacaoCliente:confirmClientDeactivation,procurarClientes:searchClients,limparPesquisaCliente:clearClientSearch,abrirEnvioFicha:openIntakeSender,visualizarFichaCliente:openClientAnamnesis,cadastrarClienteManual:openManualClient,alternarSenha:togglePassword,abrirRecuperacaoSenha:openPasswordRecovery,solicitarRedefinicaoSenha:requestPasswordReset,confirmarRedefinicaoSenha:confirmPasswordReset,novoProfissional:newProfessional,cancelarForm:()=>document.getElementById("formProf").classList.remove("ativo"),salvarProfissional:saveProfessional,editarProfissional:editProfessional,excluirProfissional:deactivateProfessional,selecionarTipo:selectType,selecionarProfAg:selectProfessional,selecionarHorarioAg:chooseSlot,atualizarHorariosAg:updateSlots,confirmarAgendamentoPublico:createAppointment,cancelarAgendamento:cancelAppointment,enviarFicha:createIntakeLink,copiarLink:copyLink,verFicha:viewAnamnesis,salvarAnamnesePublica:saveAnswers,confirmarAnamnesePublica:confirmIntake,revisarAnamnesePublica:reviewIntake,editarRespostasAnamnese:editIntakeAnswers,renderizarFichas:renderAnamneses,renderizarAgendaProfissional:renderWeek,gerarFichaPublica:()=>intakeToken?loadIntake():toast("Abra o link individual da clínica.","azul"),salvarFicha:()=>toast("A ficha é gravada pela API após confirmação.","azul"),confirmarAgendamento:()=>toast("É necessário acesso autenticado da equipe.","vermelho"),atualizarListaProfAgenda:()=>toast("Portal cliente não habilitado nesta etapa.","azul"),selecionarHorario:()=>toast("Portal cliente não habilitado nesta etapa.","azul")};
   Object.keys(publicFunctions).forEach(key=>window[key]=publicFunctions[key]);
   window.alterarSenhaProvisoria=changeTemporaryPassword;
   window.pesquisarColaboradores=searchCollaborators;
@@ -681,22 +781,28 @@
     clearIntakeLink();
     updateIntakeRecipient();
   });
+  document.getElementById("clientAnamnesisChoice").addEventListener("change", event => {
+    readClientAnamnesis(event.target.value);
+  });
   const closeModal=window.fecharModal;window.fecharModal=function(id){
-    if (id === "cadastro") {
-      const trigger = intakeReturnFocus;
-      intakeReturnFocus = null;
+    if (id === "envio-ficha") {
+      const origin = intakeReturn;
+      intakeReturn = null;
       clearIntakeSender();
       closeModal(id);
-      if (trigger && token && allowed("clientes")) {
-        document.getElementById("modal-clientes").classList.add("ativo");
-        document.body.style.overflow = "hidden";
-        (trigger.isConnected ? trigger : document.getElementById("openClientIntake")).focus();
-      }
+      restoreClientSubflow(origin);
+      return;
+    }
+    if (id === "fichas-cliente") {
+      const origin = clientAnamnesis;
+      clearClientAnamnesis();
+      closeModal(id);
+      restoreClientSubflow(origin);
       return;
     }
     if(id==="ficha-publica")questionnaireVoice?.cancel();if(id==="inativar-cliente"){cancelClientDeactivation();return;}if(id==="clientes")resetClientModule();if(id==="password-reset-confirm"){passwordResetToken=null;document.getElementById("resetAccountEmail").value="";document.getElementById("resetNewPassword").value="";document.getElementById("resetConfirmPassword").value="";}closeModal(id);};
   document.querySelectorAll(".modal-overlay").forEach(modal=>modal.addEventListener("click",event=>{if(event.target===modal)window.fecharModal(modal.id.replace(/^modal-/,""));}));
-  window.abrirModal=function(id){if(["cadastro","clientes","profissional","agenda-profissional"].includes(id)&&(!token||!allowed(id))){window.abrirModal("login");return;}if(id==="agendar-publico"&&!publicBookingToken){toast("Preencha sua ficha de anamnese para continuar sem senha.","azul");window.abrirModal("ficha-publica");return;}if(id==="clientes")resetClientModule();const modal=document.getElementById("modal-"+id);if(!modal)return;modal.classList.add("ativo");document.body.style.overflow="hidden";if(id==="cadastro"){loadData().catch(e=>toast(e.message,"vermelho"));}if(id==="clientes")renderClients();if(id==="profissional")renderProfessionals();if(id==="agendar-publico")loadPublicProfessionals().catch(e=>toast(e.message,"vermelho"));if(id==="agenda-profissional")prepareWeek();if(id==="ficha-publica")preparePublicFicha().catch(e=>toast(e.message,"vermelho"));};
+  window.abrirModal=function(id){if(["cadastro","clientes","envio-ficha","fichas-cliente","profissional","agenda-profissional"].includes(id)&&(!token||!allowed(id))){window.abrirModal("login");return;}if(id==="agendar-publico"&&!publicBookingToken){toast("Preencha sua ficha de anamnese para continuar sem senha.","azul");window.abrirModal("ficha-publica");return;}if(id==="clientes")resetClientModule();const modal=document.getElementById("modal-"+id);if(!modal)return;modal.classList.add("ativo");document.body.style.overflow="hidden";if(id==="cadastro"){loadData().catch(e=>toast(e.message,"vermelho"));}if(id==="clientes")renderClients();if(id==="profissional")renderProfessionals();if(id==="agendar-publico")loadPublicProfessionals().catch(e=>toast(e.message,"vermelho"));if(id==="agenda-profissional")prepareWeek();if(id==="ficha-publica")preparePublicFicha().catch(e=>toast(e.message,"vermelho"));};
   window.selecionarProf=()=>toast("Portal cliente não habilitado nesta etapa.","azul");
   const baseOpenModal=window.abrirModal;
   window.abrirModal=function(id){if(["agenda-cliente","colaboradores"].includes(id)&&(!token||!allowed(id))){if(!token)baseOpenModal("login");else toast("Seu papel não tem acesso a este módulo.","vermelho");return;}baseOpenModal(id);if(id==="agenda-cliente")loadClientPortal().catch(e=>toast(e.message,"vermelho"));if(id==="colaboradores")loadCollaborators();};

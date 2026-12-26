@@ -697,17 +697,25 @@ def cancel_appointment(
 
 
 @router.get("/anamneses", response_model=list[AnamnesisSummary])
+@router.get("/clients/{client_id}/anamneses", response_model=list[AnamnesisSummary])
 def list_anamneses(
     clinic_id: UUID,
     identity: Identity = Depends(get_identity),
     _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
     db: Session = Depends(get_db),
+    client_id: UUID | None = None,
 ) -> list[AnamnesisSummary]:
-    rows = db.execute(select(Anamnesis, Client.full_name, QuestionnaireVersion.version)
+    if client_id is not None and db.scalar(
+        select(Client.id).where(Client.id == client_id, Client.clinic_id == clinic_id)
+    ) is None:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+    query = (select(Anamnesis, Client.full_name, QuestionnaireVersion.version)
         .join(Client, (Client.id == Anamnesis.client_id) & (Client.clinic_id == clinic_id))
         .join(QuestionnaireVersion, QuestionnaireVersion.id == Anamnesis.questionnaire_version_id)
         .where(Anamnesis.clinic_id == clinic_id)
-        .order_by(Anamnesis.created_at.desc()).limit(500)).all()
+        .order_by(Anamnesis.created_at.desc(), Anamnesis.id.desc()))
+    query = query.where(Anamnesis.client_id == client_id) if client_id is not None else query.limit(500)
+    rows = db.execute(query).all()
     _audit(db, clinic_id, identity, "anamnesis.list", "anamnesis", details={"count": len(rows)})
     db.commit()
     return [AnamnesisSummary(
@@ -722,17 +730,22 @@ def list_anamneses(
 
 
 @router.get("/anamneses/{anamnesis_id}", response_model=AnamnesisDetail)
+@router.get("/clients/{client_id}/anamneses/{anamnesis_id}", response_model=AnamnesisDetail)
 def read_anamnesis(
     clinic_id: UUID,
     anamnesis_id: UUID,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
     _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
+    client_id: UUID | None = None,
 ) -> AnamnesisDetail:
-    row = db.execute(select(Anamnesis, Client.full_name, QuestionnaireVersion)
+    query = (select(Anamnesis, Client.full_name, QuestionnaireVersion)
         .join(Client, (Client.id == Anamnesis.client_id) & (Client.clinic_id == clinic_id))
         .join(QuestionnaireVersion, QuestionnaireVersion.id == Anamnesis.questionnaire_version_id)
-        .where(Anamnesis.id == anamnesis_id, Anamnesis.clinic_id == clinic_id)).first()
+        .where(Anamnesis.id == anamnesis_id, Anamnesis.clinic_id == clinic_id))
+    if client_id is not None:
+        query = query.where(Anamnesis.client_id == client_id)
+    row = db.execute(query).first()
     if row is None:
         raise HTTPException(status_code=404, detail="Ficha não encontrada.")
     item, name, questionnaire = row
