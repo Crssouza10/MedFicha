@@ -59,14 +59,14 @@ def test_frontend_uses_api_without_demo_records_or_browser_persistence():
     assert html.count("alternarSenha(") >= 6
     assert 'data-modal="colaboradores"' in html
     assert 'id="modal-colaboradores"' in html
-    assert "/client-portal/profile" in script
+    assert "/client-portal/" in script and 'request(path + "profile")' in script
     assert 'id="modal-password-change"' in html
     assert "changeTemporaryPassword" in script
     assert "O cadastro, as fichas e o histórico foram preservados." in script
     assert "group.appendChild(input);" in script
     assert '"Booking "+bookingToken' in script
-    assert 'if(id==="agendar-publico"&&!publicBookingToken)' in script
-    assert 'if(id==="cadastro"){loadData().catch' in script
+    assert 'if (id === "agendar-publico" && !publicBookingToken)' in script
+    assert 'cadastro:loadData, clientes:renderClients' in script
     assert "localStorage" not in combined
     assert "sessionStorage" not in combined
     assert "admin</code> / <code>medficha" not in combined
@@ -136,8 +136,8 @@ def test_login_recovery_and_collaborator_permissions_are_explicit():
     assert 'id="resetEmailError"' in html
     assert "E-mail é obrigatório." in script
     assert "Informe um e-mail válido." in script
-    assert 'colaboradores:["owner","admin"]' in script
-    assert '"agenda-cliente":["client"]' in script
+    assert 'colaboradores: [["collaborators", "view"]]' in script
+    assert '"agenda-cliente": [["own_profile", "view"]' in script
     assert "/collaborators" in script
     assert "/reactivate" in script and "/deactivate" in script
 

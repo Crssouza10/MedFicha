@@ -14,7 +14,7 @@ from app.accounts import (
     send_temporary_access_email,
 )
 from app.database import get_db
-from app.dependencies import Identity, get_identity, require_clinic_role
+from app.dependencies import Identity, get_identity, require_permission
 from app.models import (
     Anamnesis,
     Appointment,
@@ -30,6 +30,7 @@ from app.models import (
     WorkDay,
     utc_now,
 )
+from app.permissions import effective_permissions
 from app.schemas import (
     AnamnesisDetail,
     AnamnesisSummary,
@@ -45,9 +46,6 @@ from app.schemas import (
 from app.security import hash_password
 
 router = APIRouter(prefix="/api/v1/clinics/{clinic_id}", tags=["clinic operations"])
-STAFF_ROLES = ("owner", "admin", "attendant", "professional")
-MANAGER_ROLES = ("owner", "admin")
-CLIENT_ROLES = ("owner", "admin", "attendant")
 
 
 def _audit(db, clinic_id, identity, action, kind, obj=None, details=None):
@@ -84,7 +82,9 @@ def _professional_or_404(db: Session, clinic_id: UUID, professional_id: UUID) ->
     return value
 
 
-def _professional_response(db: Session, professional: Professional) -> ProfessionalResponse:
+def _professional_response(
+    db: Session, professional: Professional, *, include_work_days: bool
+) -> ProfessionalResponse:
     days = list(
         db.scalars(
             select(WorkDay)
@@ -94,7 +94,7 @@ def _professional_response(db: Session, professional: Professional) -> Professio
             )
             .order_by(WorkDay.weekday)
         )
-    )
+    ) if include_work_days else []
     return ProfessionalResponse(
         id=professional.id,
         full_name=professional.full_name,
@@ -142,7 +142,7 @@ def list_clients(
     include_inactive: bool = False,
     search: str | None = Query(default=None, max_length=160),
     identity: Identity = Depends(get_identity),
-    membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
+    membership: ClinicMembership = Depends(require_permission("clients", "view")),
     db: Session = Depends(get_db),
 ) -> list[Client]:
     query = select(Client).where(Client.clinic_id == clinic_id)
@@ -183,7 +183,7 @@ def create_client(
     payload: ClientPayload,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("clients", "create")),
 ) -> ClientResponse:
     value = Client(clinic_id=clinic_id, **payload.model_dump())
     db.add(value)
@@ -272,9 +272,13 @@ def update_client(
     payload: ClientPayload,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("clients", "update")),
 ) -> ClientResponse:
     value = _client_or_404(db, clinic_id, client_id)
+    if value.is_active != payload.is_active and "deactivate" not in effective_permissions(
+        db, clinic_id, _membership.role
+    ).get("clients", ()):
+        raise HTTPException(status_code=403, detail="Permissão insuficiente para alterar a situação do cliente.")
     account = db.scalar(
         select(ClientAccount).where(
             ClientAccount.clinic_id == clinic_id,
@@ -379,7 +383,7 @@ def deactivate_client(
     client_id: UUID,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("clients", "deactivate")),
 ) -> Response:
     value = _client_or_404(db, clinic_id, client_id)
     if value.is_active:
@@ -406,7 +410,7 @@ def list_professionals(
     clinic_id: UUID,
     include_inactive: bool = False,
     identity: Identity = Depends(get_identity),
-    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    membership: ClinicMembership = Depends(require_permission("professionals", "view")),
     db: Session = Depends(get_db),
 ) -> list[ProfessionalResponse]:
     query = select(Professional).where(Professional.clinic_id == clinic_id)
@@ -415,7 +419,8 @@ def list_professionals(
     if membership.role == "professional":
         query = query.where(Professional.user_id == identity.user.id)
     rows = list(db.scalars(query.order_by(Professional.full_name).limit(500)))
-    return [_professional_response(db, row) for row in rows]
+    can_view_days = "view" in effective_permissions(db, clinic_id, membership.role, membership.profile_code).get("work_days", ())
+    return [_professional_response(db, row, include_work_days=can_view_days) for row in rows]
 
 
 @router.post("/professionals", response_model=ProfessionalResponse, status_code=status.HTTP_201_CREATED)
@@ -424,8 +429,11 @@ def create_professional(
     payload: ProfessionalPayload,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*MANAGER_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("professionals", "create")),
 ) -> ProfessionalResponse:
+    days_permissions = effective_permissions(db, clinic_id, _membership.role, _membership.profile_code).get("work_days", ())
+    if payload.work_days and "update" not in days_permissions:
+        raise HTTPException(status_code=403, detail="Permissão insuficiente para alterar o expediente.")
     value = Professional(
         clinic_id=clinic_id,
         full_name=payload.full_name,
@@ -446,7 +454,7 @@ def create_professional(
             raise HTTPException(status_code=409, detail="Expediente de trabalho incompatível.") from exc
         raise
     db.refresh(value)
-    return _professional_response(db, value)
+    return _professional_response(db, value, include_work_days="view" in days_permissions)
 
 
 @router.put("/professionals/{professional_id}", response_model=ProfessionalResponse)
@@ -456,15 +464,22 @@ def update_professional(
     payload: ProfessionalPayload,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*MANAGER_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("professionals", "update")),
 ) -> ProfessionalResponse:
     value = _professional_or_404(db, clinic_id, professional_id)
+    permissions = effective_permissions(db, clinic_id, _membership.role, _membership.profile_code)
+    days_permissions = permissions.get("work_days", ())
+    if "work_days" in payload.model_fields_set and "update" not in days_permissions:
+        raise HTTPException(status_code=403, detail="Permissão insuficiente para alterar o expediente.")
+    if value.is_active != payload.is_active and "deactivate" not in permissions.get("professionals", ()):
+        raise HTTPException(status_code=403, detail="Permissão insuficiente para alterar a situação do profissional.")
     value.full_name = payload.full_name
     value.phone = payload.phone
     value.specialty = payload.specialty
     value.registration = payload.registration
     value.is_active = payload.is_active
-    _replace_work_days(db, clinic_id, value.id, payload.work_days)
+    if "work_days" in payload.model_fields_set:
+        _replace_work_days(db, clinic_id, value.id, payload.work_days)
     try:
         _audit(db, clinic_id, identity, "professional.updated", "professional", value.id)
         db.commit()
@@ -474,7 +489,7 @@ def update_professional(
             raise HTTPException(status_code=409, detail="Expediente de trabalho incompatível.") from exc
         raise
     db.refresh(value)
-    return _professional_response(db, value)
+    return _professional_response(db, value, include_work_days="view" in days_permissions)
 
 
 @router.delete("/professionals/{professional_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -483,7 +498,7 @@ def deactivate_professional(
     professional_id: UUID,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*MANAGER_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("professionals", "deactivate")),
 ) -> Response:
     value = _professional_or_404(db, clinic_id, professional_id)
     if value.is_active:
@@ -498,7 +513,7 @@ def get_work_days(
     clinic_id: UUID,
     professional_id: UUID,
     identity: Identity = Depends(get_identity),
-    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    membership: ClinicMembership = Depends(require_permission("work_days", "view")),
     db: Session = Depends(get_db),
 ) -> list[WorkDay]:
     professional = _professional_or_404(db, clinic_id, professional_id)
@@ -517,7 +532,7 @@ def replace_work_days(
     payload: list[WorkDayPayload],
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*MANAGER_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("work_days", "update")),
 ) -> list[WorkDay]:
     _professional_or_404(db, clinic_id, professional_id)
     if len({item.weekday for item in payload}) != len(payload):
@@ -589,7 +604,7 @@ def list_appointments(
     from_date: date | None = None,
     to_date: date | None = None,
     identity: Identity = Depends(get_identity),
-    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    membership: ClinicMembership = Depends(require_permission("appointments", "view")),
     db: Session = Depends(get_db),
 ) -> list[AppointmentResponse]:
     clinic = db.get(Clinic, clinic_id)
@@ -619,7 +634,7 @@ def create_appointment(
     clinic_id: UUID,
     payload: AppointmentPayload,
     identity: Identity = Depends(get_identity),
-    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    membership: ClinicMembership = Depends(require_permission("appointments", "create")),
     db: Session = Depends(get_db),
 ) -> AppointmentResponse:
     if membership.role == "professional":
@@ -676,7 +691,7 @@ def cancel_appointment(
     clinic_id: UUID,
     appointment_id: UUID,
     identity: Identity = Depends(get_identity),
-    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    membership: ClinicMembership = Depends(require_permission("appointments", "deactivate")),
     db: Session = Depends(get_db),
 ) -> AppointmentResponse:
     item = db.scalar(select(Appointment).where(
@@ -701,7 +716,7 @@ def cancel_appointment(
 def list_anamneses(
     clinic_id: UUID,
     identity: Identity = Depends(get_identity),
-    _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("anamneses", "view")),
     db: Session = Depends(get_db),
     client_id: UUID | None = None,
 ) -> list[AnamnesisSummary]:
@@ -736,7 +751,7 @@ def read_anamnesis(
     anamnesis_id: UUID,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    _membership: ClinicMembership = Depends(require_clinic_role(*CLIENT_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("anamneses", "view")),
     client_id: UUID | None = None,
 ) -> AnamnesisDetail:
     query = (select(Anamnesis, Client.full_name, QuestionnaireVersion)

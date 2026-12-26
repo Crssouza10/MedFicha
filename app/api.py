@@ -10,7 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import Identity, get_identity, require_clinic_role
+from app.dependencies import Identity, get_identity, require_permission
 from app.email_service import send_transactional_email
 from app.models import (
     Anamnesis,
@@ -46,7 +46,6 @@ from app.schemas import (
 from app.security import hash_password, hash_token
 
 router = APIRouter(prefix="/api/v1", tags=["clinic data"])
-STAFF_ROLES = ("owner", "admin", "attendant")
 DEVELOPMENT_INTAKE_ORIGIN = "https://medficha-git-development-carlos-roberto1.vercel.app"
 
 
@@ -249,7 +248,7 @@ def create_intake_link(
     clinic_id: UUID,
     payload: IntakeLinkRequest,
     identity: Identity = Depends(get_identity),
-    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    membership: ClinicMembership = Depends(require_permission("intake", "create")),
     db: Session = Depends(get_db),
 ) -> IntakeLinkResponse:
     client = db.scalar(
@@ -323,7 +322,7 @@ def send_intake_whatsapp(
     clinic_id: UUID,
     payload: IntakeWhatsAppRequest,
     identity: Identity = Depends(get_identity),
-    _membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    _membership: ClinicMembership = Depends(require_permission("intake", "create")),
     db: Session = Depends(get_db),
 ) -> IntakeWhatsAppResponse:
     from app.config import get_settings
@@ -403,7 +402,7 @@ def revoke_intake_link(
     token_id: UUID,
     identity: Identity = Depends(get_identity),
     db: Session = Depends(get_db),
-    membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    membership: ClinicMembership = Depends(require_permission("intake", "deactivate")),
 ) -> IntakeLinkRevoked:
     access = db.scalar(
         select(PublicIntakeToken)

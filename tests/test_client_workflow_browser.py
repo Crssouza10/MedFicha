@@ -6,10 +6,24 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select
 
-from app import config, functional_api
-from app.models import Anamnesis, Client, ClinicMembership, PublicIntakeToken, QuestionnaireVersion
+from app import access_api, config, functional_api
+from app.models import (
+    Anamnesis,
+    Appointment,
+    AuditEvent,
+    Client,
+    ClientAccount,
+    ClinicMembership,
+    Professional,
+    PublicIntakeToken,
+    QuestionnaireVersion,
+    User,
+    utc_now,
+)
 from app.questionnaire import QUESTIONNAIRE_V2
+from app.security import hash_password
 from tests.helpers import create_client, create_member
+from tests.test_functional_api import auth_headers
 from tests.test_public_booking import synthetic_cpf
 from tests.test_questionnaire_voice_browser import ORIGIN, expect, open_ficha
 from tests.test_questionnaire_voice_browser import chromium as chromium
@@ -287,3 +301,154 @@ def test_attendant_readonly_history_is_scoped_to_registered_client(chromium, dev
     expect(sender.locator(".abas")).to_have_count(0)
     sender.get_by_role("button", name="Fechar envio de ficha").click()
     expect(dashboard.locator("#tabelaAgendamentosAdmin")).to_be_visible()
+
+
+def sign_in_for_profiles(chromium, api, user):
+    page, _ = open_ficha(chromium, api, "/", open_public=False)
+    page.set_default_timeout(8000)
+    page.evaluate("abrirModal('login')")
+    page.locator("#loginUser").fill(user.email)
+    page.locator("#loginPass").fill("correct-horse-battery-staple")
+    page.locator("#loginPass").press("Enter")
+    expect(page.locator("#modal-login")).to_be_hidden()
+    return page
+
+
+def test_profile_matrix_collaborators_and_portal_are_scoped(chromium, dev_api, monkeypatch):
+    api, db, clinic, master = dev_api
+    monkeypatch.setattr(access_api, "send_temporary_access_email", lambda *args, **kwargs: True)
+    other_clinic, other_master = create_member(db)
+    _, attendant = create_member(db, role="attendant")
+    customer = User(
+        email=f"os012-client-{uuid4().hex}@example.test", full_name="Cliente titular sintético",
+        password_hash=hash_password("correct-horse-battery-staple"),
+    )
+    db.add(customer)
+    db.add(ClinicMembership(clinic_id=clinic.id, user_id=attendant.id, role="attendant"))
+    db.commit()
+    customer_record = create_client(db, clinic.id)
+    customer_record.full_name = "Cliente titular sintético"
+    other_customer = create_client(db, clinic.id)
+    questionnaire = db.scalar(select(QuestionnaireVersion).where(QuestionnaireVersion.clinic_id == clinic.id))
+    professional = Professional(clinic_id=clinic.id, full_name="Profissional sintético")
+    db.add_all([
+        professional,
+        ClientAccount(
+            clinic_id=clinic.id, client_id=customer_record.id, user_id=customer.id, email_verified_at=utc_now(),
+        ),
+    ])
+    db.flush()
+    now = utc_now()
+    own_form, foreign_form = [
+        Anamnesis(
+            clinic_id=clinic.id, client_id=record.id, questionnaire_version_id=questionnaire.id,
+            status="confirmed", confirmed_at=now, answers_json={"motivo": marker},
+        )
+        for record, marker in [(customer_record, "Resposta sintética própria"), (other_customer, "Outra resposta")]
+    ]
+    db.add_all([own_form, foreign_form])
+    for offset, record, marker in [(1, customer_record, "Visita sintética própria"), (2, other_customer, "Outra visita")]:
+        start = now + timedelta(days=offset)
+        db.add(Appointment(
+            clinic_id=clinic.id, client_id=record.id, professional_id=professional.id, appointment_type=marker,
+            starts_at=start, ends_at=start + timedelta(minutes=30), status="confirmed",
+        ))
+    db.commit()
+
+    path = f"/api/v1/clinics/{clinic.id}"
+    other_path = f"/api/v1/clinics/{other_clinic.id}"
+    master_headers = auth_headers(api, master)
+    attendant_headers = auth_headers(api, attendant)
+    other_headers = auth_headers(api, other_master)
+    profiles = api.get(path + "/profiles", headers=master_headers).json()
+    assert [profile["code"] for profile in profiles] == ["master", "attendant", "client"]
+    assert api.get(other_path + "/profiles", headers=master_headers).status_code == 404
+    assert api.get(path + "/profiles", headers=attendant_headers).status_code == 403
+    matrix = {"name": "Recepção sintética", "description": "Apenas consulta", "is_active": True}
+    for resource, action in [("profiles", "administer"), ("future_module", "view")]:
+        forbidden = {**matrix, "code": "forbidden", "permissions": [
+            {"resource": resource, "action": action, "allowed": True},
+        ]}
+        assert api.post(path + "/profiles", headers=master_headers, json=forbidden).status_code == 422
+    assert api.put(path + "/profiles/master", headers=master_headers, json={
+        **matrix, "is_active": False,
+    }).status_code == 409
+    assert api.post(path + f"/collaborators/{master.id}/deactivate", headers=master_headers).status_code == 409
+    assert api.put(path + "/profiles/attendant", headers=attendant_headers, json=matrix).status_code == 403
+
+    master_page = sign_in_for_profiles(chromium, api, master)
+    for module in ["clientes", "profissional", "colaboradores", "perfis"]:
+        expect(master_page.locator(f'[data-modal="{module}"]')).to_be_visible()
+    master_page.locator('[data-modal="perfis"]').click()
+    select_profile = master_page.locator("#profileSelect")
+    expect(select_profile.locator('option[value="master"]')).to_have_count(1)
+    master_page.locator("#createProfile").click()
+    master_page.locator("#profileCode").fill("recepcao")
+    master_page.locator("#profileName").fill(matrix["name"])
+    master_page.locator("#profileDescription").fill(matrix["description"])
+    master_page.locator('#profileRules [data-resource="clients"][data-action="view"]').check()
+    master_page.get_by_role("button", name="Salvar perfil e permissões").click()
+    expect(master_page.locator("#profilesStatus")).to_have_text("Perfil e permissões salvos.")
+    assert api.get(other_path + "/profiles", headers=other_headers).status_code == 200
+    assert api.put(other_path + "/profiles/recepcao", headers=other_headers, json=matrix).status_code == 404
+
+    payload = {"full_name": "Colaborador sintético", "email": f"os012-{uuid4().hex}@example.test", "role": "professional"}
+    created = api.post(path + "/collaborators", headers=master_headers, json=payload)
+    assert created.status_code == 201
+    assert created.json()["profile_code"] == "attendant"
+    assert api.post(path + "/collaborators", headers=attendant_headers, json={
+        **payload, "email": f"os012-{uuid4().hex}@example.test", "role": "admin",
+    }).status_code == 403
+    assert api.post(path + "/collaborators", headers=attendant_headers, json={
+        **payload, "email": f"os012-{uuid4().hex}@example.test",
+    }).status_code == 201
+    assert api.put(path + f"/collaborators/{attendant.id}", headers=attendant_headers, json={
+        "full_name": attendant.full_name, "email": attendant.email, "role": "professional",
+    }).status_code == 403
+    assert api.post(path + f"/collaborators/{master.id}/deactivate", headers=attendant_headers).status_code == 403
+
+    attendant_page = sign_in_for_profiles(chromium, api, attendant)
+    expect(attendant_page.locator('[data-modal="colaboradores"]')).to_be_visible()
+    expect(attendant_page.locator('[data-modal="perfis"]')).to_be_hidden()
+    attendant_page.evaluate("abrirModal('perfis')")
+    expect(attendant_page.locator("#modal-perfis")).to_be_hidden()
+    assigned = api.put(path + f"/collaborators/{attendant.id}", headers=master_headers, json={
+        "full_name": attendant.full_name, "email": attendant.email, "role": "attendant", "profile_code": "recepcao",
+    })
+    assert assigned.status_code == 200
+    assert assigned.json()["profile_code"] == "recepcao"
+    assert api.get(path + "/clients", headers=attendant_headers).status_code == 401
+    restricted = auth_headers(api, attendant)
+    assert api.get(path + "/clients", headers=restricted).status_code == 200
+    assert api.get(path + "/collaborators", headers=restricted).status_code == 403
+    assert api.put(path + "/profiles/recepcao", headers=master_headers, json={
+        **matrix, "permissions": [{"resource": "clients", "action": "view", "allowed": False}],
+    }).status_code == 200
+    assert api.get(path + "/clients", headers=restricted).status_code == 401
+    assert api.get(path + "/clients", headers=auth_headers(api, attendant)).status_code == 403
+    assert api.get(other_path + "/clients", headers=other_headers).status_code == 200
+    db.expire_all()
+    actions = set(db.scalars(select(AuditEvent.action).where(AuditEvent.clinic_id == clinic.id)))
+    assert {"access.profile_created", "access.profile_updated", "collaborator.updated"} <= actions
+
+    client_headers = auth_headers(api, customer)
+    portal = path + "/client-portal"
+    assert api.get(portal + "/profile", headers=client_headers).json()["id"] == str(customer_record.id)
+    assert api.get(portal + f"/anamneses/{foreign_form.id}", headers=client_headers).status_code == 404
+    assert api.get(other_path + "/client-portal/profile", headers=client_headers).status_code == 404
+    for endpoint in ("clients", "profiles", "collaborators", "appointments"):
+        assert api.get(path + "/" + endpoint, headers=client_headers).status_code == 404
+    customer_page = sign_in_for_profiles(chromium, api, customer)
+    expect(customer_page.locator('[data-modal="clientes"]')).to_be_hidden()
+    expect(customer_page.locator('[data-modal="perfis"]')).to_be_hidden()
+    customer_page.locator('[data-modal="agenda-cliente"]').click()
+    expect(customer_page.locator("#clientPortalProfile")).to_contain_text(customer_record.full_name)
+    customer_page.get_by_role("button", name="Ver minha ficha").click()
+    expect(customer_page.locator("#clientPortalAnamnesisDetail")).to_contain_text("Resposta sintética própria")
+    expect(customer_page.get_by_role("button", name="Ver minha ficha")).to_have_count(1)
+    customer_page.get_by_role("button", name="Meus agendamentos", exact=False).click()
+    expect(customer_page.locator("#clientPortalAppointments")).to_contain_text("Visita sintética própria")
+    expect(customer_page.locator("#clientPortalAppointments")).not_to_contain_text("Outra visita")
+    customer_page.locator("#modal-agenda-cliente .fechar").click()
+    customer_page.locator("#btnMinhaSenha").click()
+    expect(customer_page.locator("#modal-password-change")).to_be_visible()

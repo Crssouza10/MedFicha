@@ -134,12 +134,51 @@ class ClinicMembershipResponse(BaseModel):
     clinic_name: str
     timezone_name: str
     role: str
+    profile_code: str
+    permissions: dict[str, list[str]]
+
+
+class ProfilePermissionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    resource: str = Field(min_length=1, max_length=40)
+    action: str = Field(min_length=1, max_length=20)
+    allowed: bool
+
+
+class ClinicProfilePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=300)
+    is_active: bool
+    permissions: list[ProfilePermissionInput] = Field(default_factory=list, max_length=100)
+
+
+class ProfilePermissionResponse(ProfilePermissionInput):
+    label: str
+    parent: str | None
+    configurable: bool
+
+
+class ClinicProfileCreate(ClinicProfilePayload):
+    code: str = Field(pattern=r"^[a-z][a-z0-9_-]{2,23}$")
+
+
+class ClinicProfileResponse(BaseModel):
+    code: str
+    base_code: str
+    name: str
+    description: str
+    is_active: bool
+    permissions: list[ProfilePermissionResponse]
 
 
 class CollaboratorPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     full_name: str = Field(min_length=1, max_length=160)
     email: str = Field(min_length=3, max_length=320)
     role: str
+    profile_code: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{2,23}$")
 
     @field_validator("full_name")
     @classmethod
@@ -171,6 +210,7 @@ class CollaboratorResponse(BaseModel):
     full_name: str
     email: str
     role: str
+    profile_code: str
     is_active: bool
     credential_delivery_status: str | None = None
     created_at: datetime

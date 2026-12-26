@@ -17,6 +17,7 @@ from app.models import (
     User,
     utc_now,
 )
+from app.permissions import ROLE_PROFILE, effective_permissions
 from app.schemas import (
     ClinicMembershipResponse,
     LoginRequest,
@@ -110,6 +111,8 @@ def memberships(
             clinic_name=clinic.name,
             timezone_name=clinic.timezone_name,
             role=membership.role,
+            profile_code=membership.profile_code or ROLE_PROFILE[membership.role],
+            permissions=effective_permissions(db, clinic.id, membership.role, membership.profile_code),
         )
         for membership, clinic in rows
     }
@@ -132,6 +135,8 @@ def memberships(
                 clinic_name=clinic.name,
                 timezone_name=clinic.timezone_name,
                 role="client",
+                profile_code="client",
+                permissions=effective_permissions(db, clinic.id, "client"),
             ),
         )
     return sorted(result.values(), key=lambda item: item.clinic_name.lower())
