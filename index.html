@@ -315,6 +315,10 @@
   .review-answer-row span{overflow-wrap:anywhere}
   .review-correct{border:1px solid #b8cce8;border-radius:8px;background:#f3f7ff;color:#174e9e;padding:7px 10px;white-space:nowrap;cursor:pointer}
   .review-correct:disabled{color:#65758d;background:#f3f5f8;cursor:default}
+  .client-anamnesis-section{margin:18px 0}
+  .client-anamnesis-section dl{margin:8px 0}
+  .client-anamnesis-section dt{font-weight:700;padding:8px 0 2px}
+  .client-anamnesis-section dd{margin:0;border-bottom:1px solid #e2e8f0;padding:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
   .anamnese-review h4{margin:16px 0 4px;color:#173d78}
   #cliCepStatus{min-height:1.2em;margin:4px 0 0;color:#596b84;font-size:.84rem}
   @media(min-width:769px){.client-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -784,29 +788,12 @@
       <button class="fechar" onclick="fecharModal('cadastro')">✕</button>
     </div>
     <div class="modal-body">
+      <button type="button" class="btn btn-primary" onclick="abrirEnvioFicha(this)">Enviar Ficha Anamnese</button>
       <div class="abas">
-        <button class="aba ativa" onclick="trocarAba('cadastro','enviar',this)">📤 Criar Ficha</button>
-        <button class="aba" onclick="trocarAba('cadastro','recebidas',this)">📋 Fichas <span class="badge" id="badge-cadastro">0</span></button>
+        <button class="aba ativa" onclick="trocarAba('cadastro','recebidas',this)">📋 Fichas <span class="badge" id="badge-cadastro">0</span></button>
         <button class="aba" onclick="trocarAba('cadastro','agendamentos',this)">🗓️ Agendamentos <span class="badge" id="badge-ag">0</span></button>
       </div>
-      <div class="conteudo-aba ativo" id="cadastro-enviar">
-        <div class="enviar-box" style="background:linear-gradient(180deg,var(--azul-claro),#fff);border-color:var(--azul)">
-          <div class="icone-grande">📤</div>
-          <h3 style="color:var(--azul-escuro)">Criar Ficha para o Cliente</h3>
-          <div class="input-group"><label for="cliente-ficha">👤 Cliente cadastrado na clínica</label>
-            <select id="cliente-ficha"></select></div>
-          <p class="hint" id="intakePhone" role="status"></p>
-          <button class="btn btn-primary" type="button" id="createIntakeLink" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">🔗 Criar link individual</button>
-          <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Link individual criado</strong>
-            <div class="link-ficha" id="linkFicha-cad"></div>
-            <button class="btn btn-success" type="button" style="margin-top:10px;width:100%" onclick="copiarLink()">📋 Copiar Link</button>
-            <p class="hint">Para encaminhar pelo WhatsApp, confira o celular, copie o link e cole na conversa.</p>
-            <a id="intakeWhatsApp" target="_blank" rel="noopener noreferrer" hidden>Abrir WhatsApp</a>
-            <p class="hint">Neste ambiente, o destinatário precisa de acesso ao Preview protegido.</p>
-          </div>
-        </div>
-      </div>
-      <div class="conteudo-aba" id="cadastro-recebidas">
+      <div class="conteudo-aba ativo" id="cadastro-recebidas">
         <div class="fichas-header"><h3>📋 Fichas Preenchidas</h3>
           <select class="filtro" id="filtro-cad" onchange="renderizarFichas()"><option value="todas">Todas</option>
           <option value="sent">Enviadas</option><option value="in_progress">Em preenchimento</option><option value="confirmed">Confirmadas</option></select></div>
@@ -818,6 +805,47 @@
           <tbody id="tabelaAgendamentosAdmin"></tbody></table>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-envio-ficha">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="intakeSenderTitle">
+    <div class="modal-header">
+      <h2 id="intakeSenderTitle">Enviar Ficha Anamnese</h2>
+      <button class="fechar" type="button" aria-label="Fechar envio de ficha" onclick="fecharModal('envio-ficha')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="enviar-box" style="background:linear-gradient(180deg,var(--azul-claro),#fff);border-color:var(--azul)">
+        <div class="input-group"><label for="cliente-ficha">👤 Cliente cadastrado na clínica</label>
+          <select id="cliente-ficha"></select></div>
+        <p class="hint" id="intakePhone" role="status"></p>
+        <button class="btn btn-primary" type="button" id="createIntakeLink" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">🔗 Criar link individual</button>
+        <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Link individual criado</strong>
+          <div class="link-ficha" id="linkFicha-cad"></div>
+          <button class="btn btn-success" type="button" style="margin-top:10px;width:100%" onclick="copiarLink()">📋 Copiar Link</button>
+          <p class="hint">Para encaminhar pelo WhatsApp, confira o celular, copie o link e cole na conversa.</p>
+          <a id="intakeWhatsApp" target="_blank" rel="noopener noreferrer" hidden>Abrir WhatsApp</a>
+          <p class="hint">Neste ambiente, o destinatário precisa de acesso ao Preview protegido.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-fichas-cliente">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="clientAnamnesisTitle">
+    <div class="modal-header">
+      <div><h2 id="clientAnamnesisTitle">Ficha de Anamnese</h2><p id="clientAnamnesisName"></p></div>
+      <button class="fechar" type="button" aria-label="Fechar ficha de anamnese" onclick="fecharModal('fichas-cliente')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-campo" id="clientAnamnesisHistory" hidden>
+        <label for="clientAnamnesisChoice">Histórico de fichas</label>
+        <select id="clientAnamnesisChoice"></select>
+      </div>
+      <p id="clientAnamnesisStatus" class="hint" role="status"></p>
+      <div id="clientAnamnesisAnswers"></div>
     </div>
   </div>
 </div>
