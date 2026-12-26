@@ -34,6 +34,7 @@ from app.schemas import (
     IntakeLinkRevoked,
     IntakeView,
     PasswordResetConfirmRequest,
+    PasswordResetConfirmResponse,
     PasswordResetRequest,
     PasswordResetResponse,
 )
@@ -55,7 +56,7 @@ def send_password_reset_email(email: str, token: str) -> bool:
     if not base_url:
         return False
     body = (
-        "Foi solicitada a redefinição de senha da sua conta MEDFICHA.\n\n"
+        f"Foi solicitada a redefinição de senha para a conta MEDFICHA {email}.\n\n"
         f"Use este link temporário e individual: {base_url}/#password-reset={token}\n\n"
         "O link expira em 20 minutos e pode ser utilizado uma única vez. "
         "Se você não solicitou a redefinição, ignore esta mensagem."
@@ -79,7 +80,7 @@ def request_password_reset(
     public_rate_limiter.check_key(
         "password-reset-email", hash_token(payload.email), limit=3, window_seconds=3600
     )
-    user = db.scalar(select(User).where(User.email == payload.email, User.is_active.is_(True)))
+    user = db.scalar(select(User).where(User.email == payload.email, User.is_active.is_(True)).with_for_update())
     if user is not None:
         now = utc_now()
         previous = db.scalars(
@@ -107,33 +108,35 @@ def request_password_reset(
     return PasswordResetResponse(message=PASSWORD_RESET_MESSAGE)
 
 
-@router.post("/auth/password-reset/confirm", response_model=PasswordResetResponse)
+@router.post("/auth/password-reset/confirm", response_model=PasswordResetConfirmResponse)
 def confirm_password_reset(
     payload: PasswordResetConfirmRequest,
     request: Request,
     db: Session = Depends(get_db),
-) -> PasswordResetResponse:
+) -> PasswordResetConfirmResponse:
     public_rate_limiter.check_request(
         request, "password-reset-confirm", limit=10, window_seconds=900
     )
-    access = db.scalar(
-        select(PasswordResetToken)
-        .where(PasswordResetToken.token_hash == hash_token(payload.token))
-        .with_for_update()
-    )
+    token_query = select(PasswordResetToken).where(PasswordResetToken.token_hash == hash_token(payload.token))
+    user_id = db.scalar(token_query.with_only_columns(PasswordResetToken.user_id))
+    if user_id is None:
+        raise HTTPException(status_code=400, detail="Link inválido ou expirado.")
+    # Keep the lock order shared with reset requests and serialize login with password changes.
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    access = db.scalar(token_query.with_for_update())
     now = utc_now()
     expires_at = access.expires_at if access is not None else None
     if expires_at is not None and expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
     if (
-        access is None
+        user is None
+        or not user.is_active
+        or user.email != payload.email
+        or access is None
         or access.used_at is not None
         or access.revoked_at is not None
         or expires_at <= now
     ):
-        raise HTTPException(status_code=400, detail="Link inválido ou expirado.")
-    user = db.get(User, access.user_id)
-    if user is None or not user.is_active:
         raise HTTPException(status_code=400, detail="Link inválido ou expirado.")
     user.password_hash = hash_password(payload.new_password)
     user.must_change_password = False
@@ -152,8 +155,15 @@ def confirm_password_reset(
         .where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
         .values(revoked_at=now)
     )
+    db.add(AuditEvent(
+        actor_user_id=user.id,
+        action="auth.password_reset",
+        object_type="user",
+        object_id=str(user.id),
+        details={},
+    ))
     db.commit()
-    return PasswordResetResponse(message="Senha atualizada. Entre novamente no sistema.")
+    return PasswordResetConfirmResponse(message="Senha atualizada. Entre novamente no sistema.", email=user.email)
 
 
 @router.post(

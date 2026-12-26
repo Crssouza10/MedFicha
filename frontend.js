@@ -427,6 +427,7 @@
   async function confirmPasswordReset(event) {
     event.preventDefault();
     const message = document.getElementById("resetConfirmMessage");
+    const account = document.getElementById("resetAccountEmail").value.trim();
     const password = document.getElementById("resetNewPassword").value;
     const confirmation = document.getElementById("resetConfirmPassword").value;
     if (!passwordResetToken) {
@@ -437,14 +438,17 @@
       message.textContent = "As senhas informadas não coincidem.";
       return;
     }
+    const submit = event.currentTarget.querySelector("[type=submit]");
+    submit.disabled = true;
     try {
       const result = await request("/api/v1/auth/password-reset/confirm", {
         method: "POST",
-        body: {token: passwordResetToken, new_password: password}
+        body: {token: passwordResetToken, email: account, new_password: password}
       });
       const emailInput = document.getElementById("loginUser");
       const passwordInput = document.getElementById("loginPass");
       const status = document.getElementById("loginError");
+      emailInput.value = result.email || account;
       passwordInput.value = "";
       document.getElementById("loginUserError").textContent = "";
       document.getElementById("loginPassError").textContent = "";
@@ -452,9 +456,11 @@
       window.abrirModal("login");
       status.textContent = result.message;
       status.style.color = "var(--verde)";
-      (emailInput.value ? passwordInput : emailInput).focus();
+      passwordInput.focus();
     } catch (error) {
       message.textContent = error.message || "Link inválido ou expirado.";
+    } finally {
+      submit.disabled = false;
     }
   }
   async function lookupCep(){const input=document.getElementById("cliCep"),status=document.getElementById("cliCepStatus"),digits=String(input.value||"").replace(/\D/g,"");if(digits.length!==8)return;const lookup=window.MEDFICHA_CEP_LOOKUP;if(typeof lookup!=="function"){status.textContent="Consulta de CEP aguardando integração aprovada. Preencha o endereço manualmente.";return;}status.textContent="Consultando CEP…";try{const result=await lookup(digits);if(!result||result.found===false){status.textContent="CEP não localizado. Preencha o endereço manualmente.";return;}const street=result.street||result.logradouro||"",city=result.city||result.localidade||"";const address=document.getElementById("cliEndereco"),cityInput=document.getElementById("cliCidade");if(street&&!address.value.trim())address.value=String(street).slice(0,240);if(city&&!cityInput.value.trim())cityInput.value=String(city).slice(0,120);status.textContent=street||city?"Endereço localizado. Revise os dados e informe número e complemento, se necessário.":"Resposta sem logradouro. Preencha o endereço manualmente.";}catch(_){status.textContent="Consulta indisponível. Preencha o endereço manualmente.";}}
@@ -492,7 +498,7 @@
   clientFieldInfo.forEach(field=>{const input=document.getElementById(field.id);if(input)input.addEventListener("input",()=>{const line=document.querySelector("[data-client-error-for='"+field.id+"']");if(line)line.remove();const group=input.closest(".form-campo");if(group)group.classList.remove("com-erro");input.removeAttribute("aria-invalid");const summary=document.getElementById("clientFormErrors");if(summary&&!document.querySelector("#formCli .form-campo.com-erro")){summary.hidden=true;summary.replaceChildren();}});});
   applyInputMask(document.getElementById("cliTel"),formatPhone);applyInputMask(document.getElementById("cliCpf"),formatCpf);applyInputMask(document.getElementById("cliCep"),formatCep);document.getElementById("cliCep").addEventListener("blur",lookupCep);
   document.querySelectorAll("#diasCheck input").forEach(box=>box.addEventListener("change",()=>syncDays(captureDays())));
-  const closeModal=window.fecharModal;window.fecharModal=function(id){if(id==="ficha-publica")questionnaireVoice?.cancel();if(id==="inativar-cliente"){cancelClientDeactivation();return;}if(id==="clientes")resetClientModule();if(id==="password-reset-confirm"){passwordResetToken=null;document.getElementById("resetNewPassword").value="";document.getElementById("resetConfirmPassword").value="";}closeModal(id);};
+  const closeModal=window.fecharModal;window.fecharModal=function(id){if(id==="ficha-publica")questionnaireVoice?.cancel();if(id==="inativar-cliente"){cancelClientDeactivation();return;}if(id==="clientes")resetClientModule();if(id==="password-reset-confirm"){passwordResetToken=null;document.getElementById("resetAccountEmail").value="";document.getElementById("resetNewPassword").value="";document.getElementById("resetConfirmPassword").value="";}closeModal(id);};
   document.querySelectorAll(".modal-overlay").forEach(modal=>modal.addEventListener("click",event=>{if(event.target===modal)window.fecharModal(modal.id.replace(/^modal-/,""));}));
   window.abrirModal=function(id){if(["cadastro","clientes","profissional","agenda-profissional"].includes(id)&&(!token||!allowed(id))){window.abrirModal("login");return;}if(id==="agendar-publico"&&!publicBookingToken){toast("Preencha sua ficha de anamnese para continuar sem senha.","azul");window.abrirModal("ficha-publica");return;}if(id==="clientes")resetClientModule();const modal=document.getElementById("modal-"+id);if(!modal)return;modal.classList.add("ativo");document.body.style.overflow="hidden";if(id==="cadastro"){loadData().catch(e=>toast(e.message,"vermelho"));}if(id==="clientes")renderClients();if(id==="profissional")renderProfessionals();if(id==="agendar-publico")loadPublicProfessionals().catch(e=>toast(e.message,"vermelho"));if(id==="agenda-profissional")prepareWeek();if(id==="ficha-publica")preparePublicFicha().catch(e=>toast(e.message,"vermelho"));};
   window.selecionarProf=()=>toast("Portal cliente não habilitado nesta etapa.","azul");

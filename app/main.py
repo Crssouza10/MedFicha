@@ -1,4 +1,7 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.middleware.cors import CORSMiddleware
@@ -30,6 +33,18 @@ app.include_router(router)
 app.include_router(functional_router)
 app.include_router(public_router)
 app.include_router(public_booking_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_auth_validation(request: Request, exc: RequestValidationError):
+    if request.url.path in {
+        "/api/v1/auth/login",
+        "/api/v1/auth/password-reset/confirm",
+        "/api/v1/auth/password/change",
+    }:
+        details = [{"loc": error["loc"], "msg": error["msg"], "type": error["type"]} for error in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": details})
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.get("/health", tags=["operations"])

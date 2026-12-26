@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from app import accounts
+from app import accounts, api, config
 
 
 def test_temporary_access_message_contains_synthetic_login(monkeypatch):
@@ -28,3 +28,14 @@ def test_temporary_access_message_contains_synthetic_login(monkeypatch):
     assert "cliente.dev@example.test" in body
     assert "012345678901" in body
 
+
+
+def test_recovery_mail_identifies_the_login_even_when_destination_is_routed(monkeypatch):
+    sent = []
+    monkeypatch.setattr(config, "get_settings", lambda: SimpleNamespace(
+        public_app_url="https://medficha-preview.example.test/"
+    ))
+    monkeypatch.setattr(api, "send_transactional_email", lambda *parts: sent.append(parts) or True)
+    assert api.send_password_reset_email("owner@medficha.test", "synthetic-example-token")
+    assert sent[0][0] == "owner@medficha.test"
+    assert "owner@medficha.test" in sent[0][2]
