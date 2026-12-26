@@ -12,8 +12,8 @@ from app.security import hash_token
 from tests.helpers import create_member
 
 
-def setup_intake(db_session: Session, api_client):
-    clinic, owner = create_member(db_session, email="owner@example.test")
+def setup_intake(db_session: Session, api_client, *, owner_email="owner@example.test"):
+    clinic, owner = create_member(db_session, email=owner_email)
     client = Client(clinic_id=clinic.id, full_name="Cliente Sintético")
     questionnaire = QuestionnaireVersion(
         clinic_id=clinic.id,

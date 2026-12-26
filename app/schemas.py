@@ -95,6 +95,15 @@ class IntakeLinkResponse(BaseModel):
     recipient_phone: str | None
 
 
+class IntakeWhatsAppRequest(BaseModel):
+    client_id: uuid.UUID
+    request_id: uuid.UUID
+
+
+class IntakeWhatsAppResponse(BaseModel):
+    message: str
+
+
 class IntakeLinkRevoked(BaseModel):
     id: uuid.UUID
     revoked: bool

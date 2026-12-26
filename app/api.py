@@ -1,4 +1,5 @@
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlsplit, urlunsplit
@@ -25,6 +26,7 @@ from app.models import (
     User,
     utc_now,
 )
+from app.normalization import normalize_phone_br
 from app.public_rate_limit import public_rate_limiter
 from app.questionnaire import clinic_today, normalize_personal_answers, validate_answers
 from app.schemas import (
@@ -34,6 +36,8 @@ from app.schemas import (
     IntakeLinkResponse,
     IntakeLinkRevoked,
     IntakeView,
+    IntakeWhatsAppRequest,
+    IntakeWhatsAppResponse,
     PasswordResetConfirmRequest,
     PasswordResetConfirmResponse,
     PasswordResetRequest,
@@ -193,6 +197,49 @@ def confirm_password_reset(
     return PasswordResetConfirmResponse(message="Senha atualizada. Entre novamente no sistema.", email=user.email)
 
 
+def latest_published_questionnaire(db: Session, clinic_id: UUID) -> QuestionnaireVersion | None:
+    return db.scalar(
+        select(QuestionnaireVersion)
+        .where(
+            QuestionnaireVersion.clinic_id == clinic_id,
+            QuestionnaireVersion.is_published.is_(True),
+        )
+        .order_by(QuestionnaireVersion.version.desc())
+    )
+
+
+def issue_intake_link(
+    db: Session,
+    *,
+    clinic_id: UUID,
+    client: Client,
+    questionnaire: QuestionnaireVersion,
+    user: User,
+    expires_in_hours: int,
+    initial_status: str = "sent",
+) -> tuple[PublicIntakeToken, str]:
+    raw_token = secrets.token_urlsafe(32)
+    anamnesis = Anamnesis(
+        clinic_id=clinic_id,
+        client_id=client.id,
+        questionnaire_version_id=questionnaire.id,
+        created_by_user_id=user.id,
+        status=initial_status,
+        answers_json={},
+    )
+    db.add(anamnesis)
+    db.flush()
+    access = PublicIntakeToken(
+        clinic_id=clinic_id,
+        anamnesis_id=anamnesis.id,
+        token_hash=hash_token(raw_token),
+        expires_at=utc_now() + timedelta(hours=expires_in_hours),
+    )
+    db.add(access)
+    db.flush()
+    return access, raw_token
+
+
 @router.post(
     "/clinics/{clinic_id}/intake-links",
     response_model=IntakeLinkResponse,
@@ -208,14 +255,7 @@ def create_intake_link(
     client = db.scalar(
         select(Client).where(Client.id == payload.client_id, Client.clinic_id == clinic_id)
     )
-    questionnaire = db.scalar(
-        select(QuestionnaireVersion)
-        .where(
-            QuestionnaireVersion.clinic_id == clinic_id,
-            QuestionnaireVersion.is_published.is_(True),
-        )
-        .order_by(QuestionnaireVersion.version.desc())
-    )
+    questionnaire = latest_published_questionnaire(db, clinic_id)
     if client is None or questionnaire is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -223,44 +263,135 @@ def create_intake_link(
         )
 
     base_url = intake_public_base()
-    raw_token = secrets.token_urlsafe(32)
-    expires_at = datetime.now(timezone.utc) + timedelta(hours=payload.expires_in_hours)
-    anamnesis = Anamnesis(
-        clinic_id=clinic_id,
-        client_id=client.id,
-        questionnaire_version_id=questionnaire.id,
-        created_by_user_id=identity.user.id,
-        status="sent",
-        answers_json={},
+    access, raw_token = issue_intake_link(
+        db, clinic_id=clinic_id, client=client, questionnaire=questionnaire,
+        user=identity.user, expires_in_hours=payload.expires_in_hours,
     )
-    db.add(anamnesis)
-    db.flush()
-    access = PublicIntakeToken(
-        clinic_id=clinic_id,
-        anamnesis_id=anamnesis.id,
-        created_by_user_id=identity.user.id,
-        token_hash=hash_token(raw_token),
-        expires_at=expires_at,
-    )
-    db.add(access)
     db.add(
         AuditEvent(
             clinic_id=clinic_id,
             actor_user_id=identity.user.id,
             action="intake.link_created",
             object_type="anamnesis",
-            object_id=str(anamnesis.id),
-            details={"role": membership.role, "expires_at": expires_at.isoformat()},
+            object_id=str(access.anamnesis_id),
+            details={"role": membership.role, "expires_at": access.expires_at.isoformat()},
         )
     )
     db.commit()
     return IntakeLinkResponse(
         id=access.id,
         token=raw_token,
-        expires_at=expires_at,
+        expires_at=access.expires_at,
         url=f"{base_url}#intake={raw_token}",
         recipient_phone=client.phone,
     )
+
+
+WHATSAPP_PRODUCTION_ONLY = (
+    "O envio da Ficha de Anamnese pelo WhatsApp será realizado exclusivamente no ambiente de Produção."
+)
+
+
+def get_intake_whatsapp_sender() -> Callable[[str, str], bool] | None:
+    """Adapter seam. A future authorized release must supply the real transport."""
+    return None
+
+
+def has_whatsapp_request(db: Session, clinic_id: UUID, client_id: UUID, request_id: UUID) -> bool:
+    requests = select(AuditEvent).where(
+        AuditEvent.clinic_id == clinic_id,
+        AuditEvent.object_type == "client",
+        AuditEvent.object_id == str(client_id),
+        AuditEvent.action == "intake.whatsapp_requested",
+    )
+    if db.scalar(requests.where(AuditEvent.details["request_id"].as_string() == str(request_id)).limit(1)):
+        return True
+    latest = db.scalar(requests.order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc()).limit(1))
+    if latest is None:
+        return False
+    access = db.get(PublicIntakeToken, UUID(latest.details["access_id"]))
+    if access is None or access.revoked_at is not None or access.consumed_at is not None:
+        return False
+    expiry = access.expires_at
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    return expiry > utc_now()
+
+
+@router.post("/clinics/{clinic_id}/intake-whatsapp", response_model=IntakeWhatsAppResponse)
+def send_intake_whatsapp(
+    clinic_id: UUID,
+    payload: IntakeWhatsAppRequest,
+    identity: Identity = Depends(get_identity),
+    _membership: ClinicMembership = Depends(require_clinic_role(*STAFF_ROLES)),
+    db: Session = Depends(get_db),
+) -> IntakeWhatsAppResponse:
+    from app.config import get_settings
+
+    if not get_settings().whatsapp_send_allowed:
+        raise HTTPException(status_code=403, detail=WHATSAPP_PRODUCTION_ONLY)
+
+    sender = get_intake_whatsapp_sender()
+    if sender is None:
+        raise HTTPException(status_code=503, detail="O envio pelo WhatsApp ainda não está configurado.")
+    base_url = intake_public_base()
+    if base_url.rstrip("/") == DEVELOPMENT_INTAKE_ORIGIN:
+        raise HTTPException(status_code=503, detail="O endereço público de Produção da ficha não está configurado.")
+
+    # Serializa novas solicitações por cliente, inclusive entre sessões ou instâncias.
+    client = db.scalar(select(Client).where(
+        Client.id == payload.client_id, Client.clinic_id == clinic_id, Client.is_active.is_(True)
+    ).with_for_update())
+    if client is None:
+        raise HTTPException(status_code=404, detail="Cliente ativo não encontrado.")
+    try:
+        phone = normalize_phone_br(client.phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if phone is None:
+        raise HTTPException(status_code=422, detail="O cliente não possui celular cadastrado.")
+    if has_whatsapp_request(db, clinic_id, client.id, payload.request_id):
+        raise HTTPException(status_code=409, detail="Já existe uma solicitação de envio para este cliente.")
+
+    questionnaire = latest_published_questionnaire(db, clinic_id)
+    if questionnaire is None:
+        raise HTTPException(status_code=404, detail="Formulário publicado não encontrado.")
+    access, raw_token = issue_intake_link(
+        db, clinic_id=clinic_id, client=client, questionnaire=questionnaire,
+        user=identity.user, expires_in_hours=24, initial_status="draft",
+    )
+    audit_data = {
+        "clinic_id": clinic_id,
+        "actor_user_id": identity.user.id,
+        "object_type": "client",
+        "object_id": str(client.id),
+        "details": {"request_id": str(payload.request_id), "access_id": str(access.id)},
+    }
+    db.add(AuditEvent(action="intake.whatsapp_requested", **audit_data))
+    db.commit()
+
+    # Um erro de transporte é ambíguo. A solicitação permanece bloqueada para reenvio.
+    try:
+        accepted = sender(phone, f"{base_url}#intake={raw_token}")
+    except Exception:
+        accepted = None
+
+    if accepted is False:
+        access.revoked_at = utc_now()
+    if accepted is True or accepted is False:
+        db.execute(update(Anamnesis).where(
+            Anamnesis.id == access.anamnesis_id, Anamnesis.status == "draft"
+        ).values(status="sent" if accepted else "revoked"))
+    outcome = "accepted" if accepted is True else "rejected" if accepted is False else "uncertain"
+    db.add(AuditEvent(action=f"intake.whatsapp_{outcome}", **audit_data))
+    db.commit()
+
+    if accepted is False:
+        raise HTTPException(status_code=502, detail="O provedor rejeitou o envio da ficha pelo WhatsApp.")
+    if accepted is not True:
+        raise HTTPException(status_code=502, detail="Não foi possível confirmar o envio da ficha pelo WhatsApp.")
+    display_phone = phone.removeprefix("+55").replace(")", ") ", 1)
+    return IntakeWhatsAppResponse(message=f"Ficha enviada com sucesso ao celular {display_phone}.")
 
 
 @router.post(

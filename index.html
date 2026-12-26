@@ -820,14 +820,8 @@
         <div class="input-group"><label for="cliente-ficha">👤 Cliente cadastrado na clínica</label>
           <select id="cliente-ficha"></select></div>
         <p class="hint" id="intakePhone" role="status"></p>
-        <button class="btn btn-primary" type="button" id="createIntakeLink" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">🔗 Criar link individual</button>
-        <div class="sucesso-msg" id="msgSucesso-cad"><strong>✅ Link individual criado</strong>
-          <div class="link-ficha" id="linkFicha-cad"></div>
-          <button class="btn btn-success" type="button" style="margin-top:10px;width:100%" onclick="copiarLink()">📋 Copiar Link</button>
-          <p class="hint">Para encaminhar pelo WhatsApp, confira o celular, copie o link e cole na conversa.</p>
-          <a id="intakeWhatsApp" target="_blank" rel="noopener noreferrer" hidden>Abrir WhatsApp</a>
-          <p class="hint">Neste ambiente, o destinatário precisa de acesso ao Preview protegido.</p>
-        </div>
+        <button class="btn btn-primary" type="button" id="sendIntakeWhatsApp" style="width:100%;max-width:400px;padding:16px" onclick="enviarFicha()">Criar e Enviar Ficha</button>
+        <p class="hint" id="intakeSendStatus" role="status" aria-live="polite"></p>
       </div>
     </div>
   </div>
@@ -1048,7 +1042,6 @@
 
   function enviarFicha(){backendUnavailable();}
 
-  function copiarLink(){backendUnavailable();}
   function renderizarFichas(){
     const f=document.getElementById('filtro-cad').value;
     const l=document.getElementById('listaFichas-cad');

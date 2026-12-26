@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_env: str = Field(default="development", alias="APP_ENV")
+    whatsapp_enabled: bool = Field(default=False, alias="WHATSAPP_ENABLED")
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
     cors_origins: str = Field(
         default="http://localhost:5500,http://127.0.0.1:5500",
@@ -21,6 +22,15 @@ class Settings(BaseSettings):
     gmail_refresh_token: str = Field(default="", alias="GMAIL_REFRESH_TOKEN")
     email_test_recipient: str = Field(default="", alias="MEDFICHA_EMAIL_TEST_RECIPIENT")
     public_app_url: str = Field(default="", alias="PUBLIC_APP_URL")
+
+    @field_validator("whatsapp_enabled", mode="before")
+    @classmethod
+    def parse_whatsapp_enabled(cls, value: object) -> bool:
+        return value is True or value == "true"
+
+    @property
+    def whatsapp_send_allowed(self) -> bool:
+        return self.app_env == "production" and self.whatsapp_enabled is True
 
     @property
     def allowed_origins(self) -> list[str]:

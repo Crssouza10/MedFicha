@@ -6,10 +6,9 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select
 
-from app import functional_api
+from app import config, functional_api
 from app.models import Anamnesis, Client, ClinicMembership, PublicIntakeToken, QuestionnaireVersion
 from app.questionnaire import QUESTIONNAIRE_V2
-from app.security import hash_token
 from tests.helpers import create_client, create_member
 from tests.test_public_booking import synthetic_cpf
 from tests.test_questionnaire_voice_browser import ORIGIN, expect, open_ficha
@@ -28,8 +27,10 @@ def digits(value):
     return "".join(character for character in value if character.isdigit())
 
 
-def test_attendant_register_find_return_and_transfer_intake(chromium, dev_api, monkeypatch):
+def test_attendant_register_find_and_get_production_only_notice(chromium, dev_api, monkeypatch):
     api, db, clinic, staff = dev_api
+    settings = config.Settings(_env_file=None, APP_ENV="development", WHATSAPP_ENABLED="true")
+    monkeypatch.setattr(config, "get_settings", lambda: settings)
     membership = db.scalar(select(ClinicMembership).where(ClinicMembership.user_id == staff.id))
     membership.role = "attendant"
     db.commit()
@@ -43,10 +44,7 @@ def test_attendant_register_find_return_and_transfer_intake(chromium, dev_api, m
             sent.update(request.post_data_json)
             sent["id"] = response.json()["id"]
 
-    page, _ = open_ficha(
-        chromium, api, "/", open_public=False, observe=observe,
-        recognizer="window.MEDFICHA_PUBLIC_BASE = 'https://outro-projeto.example.test';",
-    )
+    page, _ = open_ficha(chromium, api, "/", open_public=False, observe=observe)
     page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=ORIGIN)
     page.evaluate("abrirModal('login')")
     page.locator("#loginUser").fill(staff.email)
@@ -145,41 +143,17 @@ def test_attendant_register_find_return_and_transfer_intake(chromium, dev_api, m
     expect(panel).to_be_visible()
     expect(panel.locator("#cliente-ficha")).to_have_value(str(client_id))
     expect(panel.locator("#intakePhone")).to_contain_text(normalized_phone)
-    panel.get_by_role("button", name="Criar link individual", exact=False).click()
-
-    whatsapp = panel.get_by_role("link", name="Abrir WhatsApp")
-    expect(whatsapp).to_have_attribute("href", "https://wa.me/55" + national)
-    panel.get_by_role("button", name="Copiar Link", exact=False).click()
-    expect(page.locator("#toast")).to_contain_text("Link copiado")
-    link = page.evaluate("navigator.clipboard.readText()")
-    parts = urlsplit(link)
-    assert parts.scheme + "://" + parts.netloc == ORIGIN and parts.path == "/" and not parts.query
-    assert parts.fragment.startswith("intake=")
-    token_hash = hash_token(parts.fragment.removeprefix("intake="))
-    anamnese_id = db.scalar(select(PublicIntakeToken.anamnesis_id).where(PublicIntakeToken.token_hash == token_hash))
-    ficha = db.get(Anamnesis, anamnese_id)
-    assert ficha is not None and ficha.client_id == client_id and ficha.clinic_id == clinic.id
-
-    destinations = []
-
-    def intercept_whatsapp(route):
-        destinations.append(urlsplit(route.request.url))
-        route.fulfill(status=200, body="Synthetic WhatsApp destination intercepted")
-
-    page.context.route("https://wa.me/**", intercept_whatsapp)
-    with page.expect_popup() as popup_info:
-        whatsapp.click()
-    message_tab = popup_info.value
-    message_tab.wait_for_load_state()
-    assert len(destinations) == 1
-    assert destinations[0].path == "/55" + national
-    assert not destinations[0].query and not destinations[0].fragment
-    message_tab.close()
-
+    expect(panel.get_by_role("button", name="Copiar Link", exact=False)).to_have_count(0)
+    expect(panel.get_by_role("link", name="Abrir WhatsApp")).to_have_count(0)
+    panel.get_by_role("button", name="Criar e Enviar Ficha").click()
+    expect(panel.locator("#intakeSendStatus")).to_have_text(
+        "O envio da Ficha de Anamnese pelo WhatsApp será realizado exclusivamente no ambiente de Produção."
+    )
+    assert db.scalar(select(Anamnesis.id).where(Anamnesis.clinic_id == clinic.id)) is None
+    assert db.scalar(select(PublicIntakeToken.id).where(PublicIntakeToken.clinic_id == clinic.id)) is None
     panel.locator("#cliente-ficha").select_option(str(other_client.id))
     expect(panel.locator("#intakePhone")).to_contain_text("Celular pendente")
-    expect(panel.locator("#linkFicha-cad")).to_have_text("")
-    expect(whatsapp).to_be_hidden()
+    expect(panel.locator("#intakeSendStatus")).to_be_empty()
     panel.locator(".fechar").click()
     expect(registry).to_be_visible()
     expect(page.locator("#clienteBusca")).to_have_value(synthetic_name)
@@ -191,12 +165,6 @@ def test_attendant_register_find_return_and_transfer_intake(chromium, dev_api, m
     registry.locator("#openClientIntake").click()
     panel.locator(".fechar").click()
     expect(registry.locator("#cliCpf")).to_have_value(cpf)
-
-    recipient, _ = open_ficha(chromium, api, "/#" + parts.fragment)
-    expect(recipient.locator("#publicIntakeForm")).to_be_visible()
-    expect(recipient.locator("#publicClientRegistrationForm")).to_be_hidden()
-    assert not urlsplit(recipient.url).fragment
-
 
 def test_attendant_readonly_history_is_scoped_to_registered_client(chromium, dev_api):
     api, db, clinic, staff = dev_api
@@ -315,7 +283,7 @@ def test_attendant_readonly_history_is_scoped_to_registered_client(chromium, dev
     expect(dashboard.locator("#tabelaAgendamentosAdmin")).to_be_visible()
     dashboard.get_by_role("button", name="Enviar Ficha Anamnese").click()
     sender = page.get_by_role("dialog", name="Enviar Ficha Anamnese")
-    expect(sender.get_by_role("button", name="Criar link individual", exact=False)).to_be_visible()
+    expect(sender.get_by_role("button", name="Criar e Enviar Ficha")).to_be_visible()
     expect(sender.locator(".abas")).to_have_count(0)
     sender.get_by_role("button", name="Fechar envio de ficha").click()
     expect(dashboard.locator("#tabelaAgendamentosAdmin")).to_be_visible()
