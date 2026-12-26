@@ -7,9 +7,8 @@
   let passwordResetToken = null;
   let pendingClientDeactivationId = null;
   let clientSearchVersion = 0, lastSavedClient = null;
-  let intakeReturn = null, intakeLinkVersion = 0, intakeRecipient = null;
+  let intakeReturn = null, intakeSendVersion = 0;
   let clientAnamnesis = null;
-  const intakeDevelopmentOrigin = "https://medficha-git-development-carlos-roberto1.vercel.app";
   let publicAppointment = {professionalId:null,startTime:null};
 
   const labels = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"];
@@ -474,72 +473,41 @@
     const id = document.getElementById("cliente-ficha").value;
     return intakeClients().find(client => client.id === id);
   }
-  function clearIntakeLink() {
-    intakeLinkVersion++;
-    intakeRecipient = null;
-    document.getElementById("linkFicha-cad").textContent = "";
-    document.getElementById("msgSucesso-cad").classList.remove("ativo");
-    const whatsapp = document.getElementById("intakeWhatsApp");
-    whatsapp.removeAttribute("href");
-    whatsapp.hidden = true;
-    document.getElementById("createIntakeLink").disabled = false;
+  function clearIntakeSendStatus() {
+    intakeSendVersion++;
+    document.getElementById("intakeSendStatus").textContent = "";
+    document.getElementById("sendIntakeWhatsApp").disabled = false;
   }
   function updateIntakeRecipient() {
     const client = selectedIntakeClient();
     const phone = formatPhone(client?.phone);
-    const validPhone = isCanonicalPhone(phone);
-    if (intakeRecipient && (intakeRecipient.id !== client?.id || intakeRecipient.phone !== phone)) clearIntakeLink();
     document.getElementById("intakePhone").textContent = client ?
-      validPhone ? "Celular cadastrado: " + phone : "Celular pendente. Atualize o cadastro para usar o WhatsApp." : "";
+      isCanonicalPhone(phone) ? "Celular cadastrado: " + phone : "Celular pendente. Atualize o cadastro para usar o WhatsApp." : "";
   }
   function clearIntakeSender() {
-    clearIntakeLink();
+    clearIntakeSendStatus();
     document.getElementById("cliente-ficha").value = "";
     updateIntakeRecipient();
   }
-  async function createIntakeLink() {
+  async function sendIntakeWhatsApp() {
+    const button = document.getElementById("sendIntakeWhatsApp");
+    const status = document.getElementById("intakeSendStatus");
+    if (button.disabled) return;
     const client = selectedIntakeClient();
-    if (!client) { toast("Selecione um cliente.","vermelho"); return; }
-    clearIntakeLink();
-    const version = intakeLinkVersion;
-    const button = document.getElementById("createIntakeLink");
+    if (!client) { status.textContent = "Selecione um cliente."; return; }
+    const version = ++intakeSendVersion;
     button.disabled = true;
+    status.textContent = "";
     try {
-      const result = await request(clinicPath()+"/intake-links",{
-        method:"POST",body:{client_id:client.id,expires_in_hours:24}
+      const result = await request(clinicPath() + "/intake-whatsapp", {
+        method: "POST", body: {client_id: client.id, request_id: crypto.randomUUID()}
       });
-      if (version !== intakeLinkVersion || selectedIntakeClient()?.id !== client.id) return;
-      const url = new URL(result.url);
-      if (url.origin !== intakeDevelopmentOrigin || url.pathname !== "/" || url.search || url.username || url.password ||
-          url.hash !== "#intake=" + encodeURIComponent(result.token)) {
-        throw new Error("Endereço da ficha individual inválido.");
-      }
-      const phone = formatPhone(result.recipient_phone);
-      if (phone !== formatPhone(selectedIntakeClient().phone)) {
-        clearIntakeLink();
-        await loadData();
-        toast("O celular do cliente mudou. Confira o cadastro e gere o link novamente.","vermelho");
-        return;
-      }
-      intakeRecipient = {id:client.id, phone};
-      document.getElementById("linkFicha-cad").textContent = url.href;
-      document.getElementById("msgSucesso-cad").classList.add("ativo");
-      if (isCanonicalPhone(phone)) {
-        const whatsapp = document.getElementById("intakeWhatsApp");
-        whatsapp.href = "https://wa.me/" + onlyDigits(phone);
-        whatsapp.hidden = false;
-      }
-    } catch(e) {
-      if (version === intakeLinkVersion) toast(e.message,"vermelho");
+      if (version === intakeSendVersion && selectedIntakeClient()?.id === client.id) status.textContent = result.message;
+    } catch (error) {
+      if (version === intakeSendVersion && selectedIntakeClient()?.id === client.id) status.textContent = error.message;
     } finally {
-      if (version === intakeLinkVersion) button.disabled = false;
+      if (version === intakeSendVersion) button.disabled = false;
     }
-  }
-  async function copyLink() {
-    const link = document.getElementById("linkFicha-cad").textContent;
-    if (!link || !intakeRecipient) return;
-    try { await navigator.clipboard.writeText(link); toast("Link copiado.","azul"); }
-    catch (_) { toast("Área de transferência indisponível.","vermelho"); }
   }
   const questionnaireVoice = window.createQuestionnaireVoice?.(fillQuestionAnswer);
   function renderQuestionnaire(schema, hostId, clinicDate) {
@@ -764,7 +732,7 @@
     target.innerHTML=rows.length?rows.map(a=>{const view=appointmentLabel(a);return '<div class="consulta-item"><span class="cliente">'+esc(a.client_name)+' · '+esc(a.appointment_type)+'</span><span class="hora">'+esc(view.display)+' às '+esc(view.time)+' · '+esc(a.status)+"</span></div>";}).join(""):"Nenhuma consulta nesta semana.";
   }
   function prepareWeek(){const input=document.getElementById("profAgendaData");if(input&&!input.value)input.value=new Date().toISOString().slice(0,10);renderWeek();}
-  const publicFunctions={fazerLogin:login,sair:logout,salvarCadastroPublico:savePublicClient,editarCadastroPublico:editPublicClientReview,novoCliente:newClient,cancelarCli:()=>document.getElementById("formCli").classList.remove("ativo"),salvarCliente:saveClient,editarCliente:editClient,excluirCliente:deactivateClient,cancelarInativacaoCliente:cancelClientDeactivation,confirmarInativacaoCliente:confirmClientDeactivation,procurarClientes:searchClients,limparPesquisaCliente:clearClientSearch,abrirEnvioFicha:openIntakeSender,visualizarFichaCliente:openClientAnamnesis,cadastrarClienteManual:openManualClient,alternarSenha:togglePassword,abrirRecuperacaoSenha:openPasswordRecovery,solicitarRedefinicaoSenha:requestPasswordReset,confirmarRedefinicaoSenha:confirmPasswordReset,novoProfissional:newProfessional,cancelarForm:()=>document.getElementById("formProf").classList.remove("ativo"),salvarProfissional:saveProfessional,editarProfissional:editProfessional,excluirProfissional:deactivateProfessional,selecionarTipo:selectType,selecionarProfAg:selectProfessional,selecionarHorarioAg:chooseSlot,atualizarHorariosAg:updateSlots,confirmarAgendamentoPublico:createAppointment,cancelarAgendamento:cancelAppointment,enviarFicha:createIntakeLink,copiarLink:copyLink,verFicha:viewAnamnesis,salvarAnamnesePublica:saveAnswers,confirmarAnamnesePublica:confirmIntake,revisarAnamnesePublica:reviewIntake,editarRespostasAnamnese:editIntakeAnswers,renderizarFichas:renderAnamneses,renderizarAgendaProfissional:renderWeek,gerarFichaPublica:()=>intakeToken?loadIntake():toast("Abra o link individual da clínica.","azul"),salvarFicha:()=>toast("A ficha é gravada pela API após confirmação.","azul"),confirmarAgendamento:()=>toast("É necessário acesso autenticado da equipe.","vermelho"),atualizarListaProfAgenda:()=>toast("Portal cliente não habilitado nesta etapa.","azul"),selecionarHorario:()=>toast("Portal cliente não habilitado nesta etapa.","azul")};
+  const publicFunctions={fazerLogin:login,sair:logout,salvarCadastroPublico:savePublicClient,editarCadastroPublico:editPublicClientReview,novoCliente:newClient,cancelarCli:()=>document.getElementById("formCli").classList.remove("ativo"),salvarCliente:saveClient,editarCliente:editClient,excluirCliente:deactivateClient,cancelarInativacaoCliente:cancelClientDeactivation,confirmarInativacaoCliente:confirmClientDeactivation,procurarClientes:searchClients,limparPesquisaCliente:clearClientSearch,abrirEnvioFicha:openIntakeSender,visualizarFichaCliente:openClientAnamnesis,cadastrarClienteManual:openManualClient,alternarSenha:togglePassword,abrirRecuperacaoSenha:openPasswordRecovery,solicitarRedefinicaoSenha:requestPasswordReset,confirmarRedefinicaoSenha:confirmPasswordReset,novoProfissional:newProfessional,cancelarForm:()=>document.getElementById("formProf").classList.remove("ativo"),salvarProfissional:saveProfessional,editarProfissional:editProfessional,excluirProfissional:deactivateProfessional,selecionarTipo:selectType,selecionarProfAg:selectProfessional,selecionarHorarioAg:chooseSlot,atualizarHorariosAg:updateSlots,confirmarAgendamentoPublico:createAppointment,cancelarAgendamento:cancelAppointment,enviarFicha:sendIntakeWhatsApp,verFicha:viewAnamnesis,salvarAnamnesePublica:saveAnswers,confirmarAnamnesePublica:confirmIntake,revisarAnamnesePublica:reviewIntake,editarRespostasAnamnese:editIntakeAnswers,renderizarFichas:renderAnamneses,renderizarAgendaProfissional:renderWeek,gerarFichaPublica:()=>intakeToken?loadIntake():toast("Abra o link individual da clínica.","azul"),salvarFicha:()=>toast("A ficha é gravada pela API após confirmação.","azul"),confirmarAgendamento:()=>toast("É necessário acesso autenticado da equipe.","vermelho"),atualizarListaProfAgenda:()=>toast("Portal cliente não habilitado nesta etapa.","azul"),selecionarHorario:()=>toast("Portal cliente não habilitado nesta etapa.","azul")};
   Object.keys(publicFunctions).forEach(key=>window[key]=publicFunctions[key]);
   window.alterarSenhaProvisoria=changeTemporaryPassword;
   window.pesquisarColaboradores=searchCollaborators;
@@ -778,7 +746,7 @@
   applyInputMask(document.getElementById("cliTel"),formatPhone,phonePrefixEnd);applyInputMask(document.getElementById("cliCpf"),formatCpf);applyInputMask(document.getElementById("cliCep"),formatCep);document.getElementById("cliCep").addEventListener("blur",lookupCep);
   document.querySelectorAll("#diasCheck input").forEach(box=>box.addEventListener("change",()=>syncDays(captureDays())));
   document.getElementById("cliente-ficha").addEventListener("change", () => {
-    clearIntakeLink();
+    clearIntakeSendStatus();
     updateIntakeRecipient();
   });
   document.getElementById("clientAnamnesisChoice").addEventListener("change", event => {
