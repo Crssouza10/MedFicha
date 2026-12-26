@@ -55,6 +55,55 @@ class Clinic(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
+class AccessResource(Base):
+    __tablename__ = "access_resources"
+
+    resource: Mapped[str] = mapped_column(String(40), primary_key=True)
+    action: Mapped[str] = mapped_column(String(20), primary_key=True)
+
+
+class ClinicProfile(Base):
+    __tablename__ = "clinic_profiles"
+    __table_args__ = (
+        CheckConstraint(
+            "(code IN ('master', 'attendant', 'client') AND base_code = code) OR "
+            "(code NOT IN ('master', 'attendant', 'client') AND base_code = 'attendant')",
+            name="profile_base",
+        ),
+        CheckConstraint("code != 'master' OR is_active", name="master_active"),
+    )
+
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("clinics.id", ondelete="CASCADE"), primary_key=True,
+    )
+    code: Mapped[str] = mapped_column(String(24), primary_key=True)
+    base_code: Mapped[str] = mapped_column(String(24), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    description: Mapped[str] = mapped_column(String(300), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class ClinicPermission(Base):
+    __tablename__ = "clinic_permissions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "profile_code"], ["clinic_profiles.clinic_id", "clinic_profiles.code"],
+            name="fk_clinic_permissions_profile", ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["resource", "action"], ["access_resources.resource", "access_resources.action"],
+            name="fk_clinic_permissions_resource",
+        ),
+        CheckConstraint("profile_code != 'master' AND resource != 'own_password'", name="editable_permission"),
+    )
+
+    clinic_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    profile_code: Mapped[str] = mapped_column(String(24), primary_key=True)
+    resource: Mapped[str] = mapped_column(String(40), primary_key=True)
+    action: Mapped[str] = mapped_column(String(20), primary_key=True)
+    allowed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (UniqueConstraint("email", name="uq_users_email"),)
@@ -80,6 +129,11 @@ class ClinicMembership(Base):
             name="membership_role",
         ),
         Index("ix_membership_user_clinic", "user_id", "clinic_id"),
+        ForeignKeyConstraint(
+            ["clinic_id", "profile_code"], ["clinic_profiles.clinic_id", "clinic_profiles.code"],
+            name="fk_membership_clinic_profile",
+        ),
+        CheckConstraint("profile_code IS NULL OR role IN ('attendant', 'professional')", name="operational_profile"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -90,6 +144,7 @@ class ClinicMembership(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     role: Mapped[str] = mapped_column(String(24), nullable=False)
+    profile_code: Mapped[str | None] = mapped_column(String(24))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     credential_delivery_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     credential_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

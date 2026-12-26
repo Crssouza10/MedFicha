@@ -196,12 +196,12 @@ def test_professional_schedule_and_role_permissions(api_client, db_session):
     _, attendant = create_member(db_session, role="attendant", email="attendant-test@example.test")
     db_session.add(ClinicMembership(clinic_id=clinic.id, user_id=attendant.id, role="attendant"))
     db_session.commit()
-    denied = api_client.post(
+    attendant_created = api_client.post(
         f"/api/v1/clinics/{clinic.id}/professionals",
         headers=auth_headers(api_client, attendant),
-        json={"full_name": "Sem autorização"},
+        json={"full_name": "Profissional sintético cadastrado pelo Atendente"},
     )
-    assert denied.status_code == 403
+    assert attendant_created.status_code == 201
 
 
 def test_professional_cannot_read_another_professionals_work_days(api_client, db_session):
