@@ -1,0 +1,58 @@
+name: MEDFICHA CI
+
+on:
+  push:
+    branches: [development]
+  pull_request:
+    branches: [main, development]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: medficha_test
+          POSTGRES_USER: medficha
+          POSTGRES_PASSWORD: medficha_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U medficha -d medficha_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://medficha:medficha_test_only@localhost:5432/medficha_test
+      TEST_POSTGRES_URL: postgresql+psycopg://medficha:medficha_test_only@localhost:5432/medficha_test
+      CORS_ORIGINS: http://localhost:5500
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -e ".[test]"
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check frontend.js
+          node --check questionnaire-voice.js
+      - name: Lint
+        run: ruff check .
+      - name: Apply migration to disposable CI database
+        run: alembic upgrade head
+      - name: Run tests
+        run: pytest --ignore=tests/test_questionnaire_voice_browser.py --ignore=tests/test_password_reset_browser.py --ignore=tests/test_client_workflow_browser.py
+      - name: Install Chromium for browser integration tests
+        run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Verify questionnaire, password recovery and client registry in Chromium
+        run: pytest tests/test_questionnaire_voice_browser.py tests/test_password_reset_browser.py tests/test_client_workflow_browser.py
+      - name: Verify migration downgrade and re-upgrade
+        run: |
+          alembic downgrade base
+          alembic upgrade head
