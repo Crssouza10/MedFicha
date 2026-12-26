@@ -89,7 +89,9 @@ def chromium():
         browser.close()
 
 
-def open_ficha(chromium, api, path, *, mobile=False, origin=ORIGIN, recognizer=RECOGNITION):
+def open_ficha(
+    chromium, api, path, *, mobile=False, origin=ORIGIN, recognizer=RECOGNITION, open_public=True, observe=None
+):
     browser, phone = chromium
     page = browser.new_page(**(phone if mobile else {"viewport": {"width": 1366, "height": 900}}))
     page.add_init_script(recognizer)
@@ -115,6 +117,8 @@ def open_ficha(chromium, api, path, *, mobile=False, origin=ORIGIN, recognizer=R
                 headers={key: value for key, value in request.headers.items()
                          if key in {"authorization", "content-type"}},
             )
+            if observe:
+                observe(request, response)
             headers["content-type"] = response.headers.get("content-type", "application/json")
             route.fulfill(status=response.status_code, headers=headers, body=response.content)
             return
@@ -126,7 +130,7 @@ def open_ficha(chromium, api, path, *, mobile=False, origin=ORIGIN, recognizer=R
 
     page.route("**/*", serve)
     page.goto(origin + path)
-    if "#intake=" not in path:
+    if open_public and "#intake=" not in path:
         page.get_by_role("button", name="Acessar Ficha de Anamnese").click()
     return page, writes
 
